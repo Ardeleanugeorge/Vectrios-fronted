@@ -46,7 +46,7 @@ export default function PrivacyPage() {
           <h3 className="font-semibold text-gray-900 pt-2">Readings of public websites</h3>
           <p>VectriOS reads the public pages of your website, of the competitors you add, and of the sites in the public benchmark. It stores the text it read, the headline found on each homepage and the resulting scores, so it can show history and report changes. It does not log in, fill forms or read pages behind a password.</p>
           <h3 className="font-semibold text-gray-900 pt-2">Connected services, only if you connect them</h3>
-          <p>If you connect Google Search Console, Google Analytics 4 or HubSpot, VectriOS stores the access granted by that connection and the figures it reads through it. You can disconnect at any time.</p>
+          <p>If you connect Google Search Console, Google Analytics 4 or HubSpot, VectriOS stores the access granted by that connection and the figures it reads through it. You can disconnect at any time. From HubSpot it reads, for the period shown: each deal&apos;s name, amount, currency and dates; the first page seen of the contacts on a deal; and the time and page of each form submission. It does not read or keep contacts&apos; names, e-mail addresses or what was typed into a form.</p>
           <h3 className="font-semibold text-gray-900 pt-2">Billing</h3>
           <p>Payments are handled by Stripe. VectriOS stores your Stripe customer and subscription identifiers and the status of your plan. Card details go to Stripe and never reach VectriOS.</p>
         </Section>

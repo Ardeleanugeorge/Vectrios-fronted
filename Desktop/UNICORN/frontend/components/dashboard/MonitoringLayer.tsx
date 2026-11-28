@@ -15,6 +15,7 @@ import PageIncidentsPanel from "./PageIncidentsPanel"
 import CompetitorsPanel from "./CompetitorsPanel"
 import MessagingOverview from "./MessagingOverview"
 import YourFigures from "./YourFigures"
+import HubSpotFigures from "./HubSpotFigures"
 
 interface MonitoringStatus {
   monitoring_active: boolean
@@ -139,6 +140,9 @@ export default function MonitoringLayer({ monitoringStatus, trialDays, companyId
 
       {/* Your own GA4 and Search Console figures, next to the readings */}
       <YourFigures companyId={companyId} />
+
+      {/* Your own HubSpot figures (form submissions, deals created, deals won), shown when HubSpot is connected */}
+      <HubSpotFigures companyId={companyId} />
 
       {/* Confirmed changes on your own pages */}
       <PageIncidentsPanel companyId={companyId} />

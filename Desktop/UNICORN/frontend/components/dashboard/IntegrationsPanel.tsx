@@ -153,7 +153,7 @@ export default function IntegrationsPanel() {
             </div>
             <div>
               <p className="text-sm font-medium text-gray-900">HubSpot CRM</p>
-              <p className="text-xs text-gray-500">Pipeline figures from your CRM</p>
+              <p className="text-xs text-gray-500">Form submissions, deals created and deals won, per monitored page</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
