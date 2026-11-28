@@ -18,6 +18,7 @@ type Figures = {
   deals_won: Deal[]
   won_amount_by_currency: Record<string, number> | null
   won_without_amount: number
+  won_without_currency?: number
 }
 type Period = { start: string; end: string }
 type Comparison = {
@@ -61,11 +62,13 @@ const formsCell = (v: number | null) => (v == null ? "—" : v.toLocaleString())
 
 function Amounts({ f }: { f: Figures }) {
   const by = f.won_amount_by_currency
-  if (!by && !f.won_without_amount) return null
+  const noCur = f.won_without_currency || 0
+  if (!by && !f.won_without_amount && !noCur) return null
   return (
     <p className="text-[11px] text-gray-600 mt-1">
       {by && <>Amounts of the deals won, as in HubSpot: {Object.entries(by).map(([c, v]) => money(v, c)).join(" · ")}</>}
       {f.won_without_amount > 0 && <span className="text-gray-500">{by ? " · " : ""}{f.won_without_amount} won without an amount</span>}
+      {noCur > 0 && <span className="text-gray-500">{by || f.won_without_amount ? " · " : ""}{noCur} won with an amount but no currency in HubSpot (not added up)</span>}
     </p>
   )
 }
@@ -79,7 +82,8 @@ function DealList({ title, deals, won }: { title: string; deals: Deal[]; won: bo
         {deals.map((d) => (
           <li key={d.id} className="text-[11px] text-gray-700">
             <span className="font-medium">{d.name || "Untitled deal"}</span>
-            {d.amount != null && d.currency && <span> · {money(d.amount, d.currency)}</span>}
+            {d.amount != null && (d.currency ? <span> · {money(d.amount, d.currency)}</span>
+                                              : <span> · {d.amount.toLocaleString()} (no currency in HubSpot)</span>)}
             <span className="text-gray-500"> · created {day(d.created)}{won && d.closed ? `, closed ${day(d.closed)}` : ""}</span>
           </li>
         ))}
