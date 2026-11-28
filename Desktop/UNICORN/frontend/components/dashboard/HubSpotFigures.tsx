@@ -48,7 +48,10 @@ type Crm = {
 const day = (iso?: string | null) => {
   if (!iso) return ""
   const d = new Date(iso.length === 10 ? iso + "T00:00:00Z" : iso)
-  return isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+  if (isNaN(d.getTime())) return ""
+  // as in Your figures: day and month; the year only when it is not this year
+  const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear()
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "UTC" })
 }
 const money = (v: number, cur: string) => {
   try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur, maximumFractionDigits: 2 }).format(v) }
@@ -164,7 +167,12 @@ export default function HubSpotFigures({ companyId }: { companyId: string | null
                 ))}
                 {crm.site && (
                   <tr className="border-t border-gray-200 bg-gray-50">
-                    <td className="px-3 py-1.5 text-gray-600">Whole HubSpot account</td>
+                    <td className="px-3 py-1.5 text-gray-600">
+                      Whole HubSpot account
+                      <DealList title="Deals created" deals={crm.site.deals_created} won={false} />
+                      <DealList title="Deals won" deals={crm.site.deals_won} won={true} />
+                      <Amounts f={crm.site} />
+                    </td>
                     <td className="px-3 py-1.5 text-right">{crm.forms_at_least ? "at least " : ""}{formsCell(crm.site.forms)}</td>
                     <td className="px-3 py-1.5 text-right">{crm.deals_at_least ? "at least " : ""}{crm.site.deals_created.length}</td>
                     <td className="px-3 py-1.5 text-right">{crm.deals_at_least ? "at least " : ""}{crm.site.deals_won.length}</td>
