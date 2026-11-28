@@ -169,7 +169,7 @@ const ROWS: { group: string; rows: Row[] }[] = [
         cell: (f) => f.pricing.state === "shown"
           ? <div><span className="text-gray-900">Shown</span><Src url={f.pricing.pricing_page} /></div>
           : f.pricing.state === "not_shown"
-            ? <div><span className="text-gray-900">Not shown on the pricing page</span><Src url={f.pricing.pricing_page} /></div>
+            ? <div><span className="text-gray-900">No price found on the pricing page</span><Src url={f.pricing.pricing_page} /></div>
             : <span className="italic text-gray-400">No pricing page read</span>,
       },
       {

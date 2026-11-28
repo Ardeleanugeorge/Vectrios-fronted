@@ -113,7 +113,7 @@ export default function ScanFindings({ findings }: { findings: Findings }) {
   const pr = f.pricing || ({} as Findings["pricing"])
   const pricingLine =
     pr.state === "shown" ? "Prices are shown on the pricing page"
-      : pr.state === "not_shown" ? "The pricing page shows no prices"
+      : pr.state === "not_shown" ? "No price was found on the pricing page"
         : null
 
   return (

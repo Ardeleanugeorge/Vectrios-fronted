@@ -24,7 +24,7 @@ const FIELDS: { label: string; how: string }[] = [
   { label: "Ratings and awards", how: "A rating or an award from a review or analyst site, such as “4.7 stars on G2” or “a Leader in the G2 Grid”." },
   { label: "Customer results", how: "A named customer with a number, such as a case-study title. Product screenshots and plan limits are not counted." },
   { label: "Where claims are read", how: "Headline, who it is for, what it says it is and the main promise are read on the company's own pages. Pages about customers (case studies, customer stories) and anything inside quotation marks, such as a testimonial, are read for proof only, never as the company's claim." },
-  { label: "Pricing", how: "Whether the pricing page shows prices, a free plan or a free trial, and a sales contact. Prices themselves are not copied: a monthly/annual switch can run them together in the page text." },
+  { label: "Pricing", how: "Whether a price is found on the pricing page, a free plan or a free trial, and a sales contact. Prices themselves are not copied: a monthly/annual switch can run them together in the page text. A page whose prices are drawn only by a script, or that was read as its cookie banner, shows no price in what was read: it is reported as such, or as not read." },
 ]
 
 export default function MethodologyPage() {
