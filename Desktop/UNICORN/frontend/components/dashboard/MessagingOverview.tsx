@@ -10,7 +10,7 @@
 import { Fragment, useEffect, useState } from "react"
 import { apiFetch } from "@/lib/api"
 import { pagePath, type Findings, type Quote } from "@/components/scan/ScanFindings"
-import { fmtDay } from "@/lib/dates"
+import { fmtDay, readAndConfirmed } from "@/lib/dates"
 
 /** reading: a reading of this site started minutes ago (GET /messaging starts one when nothing current exists). */
 export type Site = { domain: string; you: boolean; findings: Findings | null; read_at: string | null; current?: boolean; reading?: boolean }
@@ -60,7 +60,7 @@ export function LineChanges({ changes }: { changes: LineChange[] }) {
             </div>
             <div className="rounded bg-indigo-50/70 px-3 py-2">
               <p className="text-[11px] text-gray-500 mb-0.5">
-                After &middot; first read {fmtDate(c.first_read_at)}, confirmed {fmtDate(c.confirmed_at)}
+                After &middot; {readAndConfirmed(c.first_read_at, c.confirmed_at)}
               </p>
               <p className="text-gray-900 break-words">{show(c, c.after)}</p>
             </div>

@@ -2,7 +2,7 @@
 import { apiFetch } from "@/lib/api"
 
 import { useEffect, useState } from "react"
-import { fmtDay } from "@/lib/dates"
+import { fmtDay, readAndConfirmed } from "@/lib/dates"
 
 // The competitors a customer watches. Each one's homepage is read every night
 // by the monitoring job, alongside the customer's own site, and that reading is
@@ -174,7 +174,7 @@ export default function CompetitorsPanel({ companyId, onChange }: Props) {
                 ) : null}
                 {(c.changes || []).slice(0, 5).map((ch, i) => (
                   <p key={i} className="text-xs text-amber-700 mt-1">
-                    {ch.label.charAt(0).toUpperCase() + ch.label.slice(1)} changed · first read {fmtDate(ch.first_read_at || ch.detected_at)}{ch.confirmed_at ? `, confirmed ${fmtDate(ch.confirmed_at)}` : ""}:{" "}
+                    {ch.label.charAt(0).toUpperCase() + ch.label.slice(1)} changed · {readAndConfirmed(ch.first_read_at || ch.detected_at, ch.confirmed_at)}:{" "}
                     <span className="italic">&ldquo;{clip(ch.before)}&rdquo;</span> {"\u2192"}{" "}
                     <span className="italic">&ldquo;{clip(ch.after)}&rdquo;</span>
                   </p>

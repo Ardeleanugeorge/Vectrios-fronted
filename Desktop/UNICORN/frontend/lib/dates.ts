@@ -13,3 +13,15 @@ export function fmtDay(iso?: string | null): string {
   const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear()
   return d.toLocaleDateString("en-US", { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "UTC" })
 }
+
+/**
+ * The two moments of a change: "first read Nov 27, confirmed Nov 28". A change recorded before
+ * confirmation took one reading per day (29 Nov 2026) may have both on the same day; that is said,
+ * not shown as two nights.
+ */
+export function readAndConfirmed(firstRead?: string | null, confirmed?: string | null): string {
+  const f = fmtDay(firstRead), c = fmtDay(confirmed)
+  if (f && c && f === c) return `first read and confirmed ${c} (two readings the same day)`
+  if (f && c) return `first read ${f}, confirmed ${c}`
+  return f ? `first read ${f}` : c ? `confirmed ${c}` : ""
+}

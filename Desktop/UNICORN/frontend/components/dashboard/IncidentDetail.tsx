@@ -1,7 +1,7 @@
 "use client"
 import { useState, useEffect } from "react"
 import { apiFetch } from "@/lib/api"
-import { fmtDay } from "@/lib/dates"
+import { readAndConfirmed } from "@/lib/dates"
 
 interface Incident {
   id: string
@@ -87,8 +87,7 @@ export default function IncidentDetail({ incident, onStatusChange }: Props) {
   // No severity label (29 Nov 2026): it came from the retired score and read "moderate" on every
   // change. A change is shown with its dates; what it means is for the reader to judge.
   // Two moments: the first nightly reading that showed the new version, and the next one that confirmed it.
-  const firstRead = fmtDay(incident.first_read_at)
-  const confirmedText = fmtDay(incident.confirmed_at || incident.created_at)
+  const moments = readAndConfirmed(incident.first_read_at, incident.confirmed_at || incident.created_at)
 
   return (
     <div className="rounded-xl border border-gray-200 bg-gray-50 overflow-hidden">
@@ -98,11 +97,7 @@ export default function IncidentDetail({ incident, onStatusChange }: Props) {
           <div>
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">{changeTypeLabel[incident.change_type] || "Page changed"}</p>
             <p className="text-sm font-semibold text-gray-900">{incident.url}</p>
-            {(firstRead || confirmedText) && (
-              <p className="text-xs text-gray-500 mt-0.5">
-                {firstRead && <>First read {firstRead}</>}{firstRead && confirmedText ? " · " : ""}{confirmedText && <>Confirmed {confirmedText}</>}
-              </p>
-            )}
+            {moments && <p className="text-xs text-gray-500 mt-0.5">{moments.charAt(0).toUpperCase() + moments.slice(1)}</p>}
           </div>
           {status === "resolved" && (
             <span className="px-2 py-0.5 text-xs font-semibold rounded-full border shrink-0 bg-emerald-50 border-emerald-200 text-emerald-700">Resolved</span>

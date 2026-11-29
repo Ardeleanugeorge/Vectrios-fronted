@@ -11,7 +11,7 @@ import { useEffect, useState } from "react"
 import { apiFetch } from "@/lib/api"
 import { pagePath } from "@/components/scan/ScanFindings"
 import { PeriodPending } from "@/components/dashboard/YourFigures"
-import { fmtDay } from "@/lib/dates"
+import { fmtDay, readAndConfirmed } from "@/lib/dates"
 
 type Deal = { id: string; name: string | null; amount: number | null; currency: string | null; created: string | null; closed: string | null }
 type Figures = {
@@ -216,7 +216,7 @@ export default function HubSpotFigures({ companyId }: { companyId: string | null
               <li key={i} className="rounded-lg border border-gray-200 px-4 py-3 text-sm">
                 <p className="text-gray-900">
                   <span className="font-semibold">{c.change.label.charAt(0).toUpperCase() + c.change.label.slice(1)}</span> changed on {pagePath(c.page)}
-                  <span className="text-gray-500"> · first read {day(c.change.first_read_at)}, confirmed {day(c.change.confirmed_at)}</span>
+                  <span className="text-gray-500"> · {readAndConfirmed(c.change.first_read_at, c.change.confirmed_at)}</span>
                 </p>
                 {c.before && c.after && (
                   <p className="text-[11px] text-gray-500 mt-0.5">Before: {day(c.before.start)} – {day(c.before.end)} · After: {day(c.after.start)} – {day(c.after.end)}{c.after.end >= new Date().toISOString().slice(0, 10) ? " (in progress)" : ""}</p>
