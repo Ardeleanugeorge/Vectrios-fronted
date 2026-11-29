@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react"
 import { apiFetch } from "@/lib/api"
 import IncidentDetail from "./IncidentDetail"
+import { fmtDay } from "@/lib/dates"
 interface PageIncident {
   id: string
   url: string
@@ -17,6 +18,8 @@ interface PageIncident {
   confidence: number | null
   status: string
   created_at: string | null
+  first_read_at?: string | null
+  confirmed_at?: string | null
   event_group_id: string | null
   event_group_label: string | null
 }
@@ -86,7 +89,7 @@ export default function PageIncidentsPanel({ companyId }: Props) {
               {minorIncidents.map(inc => (
                 <li key={inc.id} className="text-xs text-gray-600 border-l-2 border-gray-200 pl-3">
                   <span className="text-gray-800">{inc.url}</span>
-                  <span className="text-gray-400"> · {inc.created_at ? new Date(inc.created_at).toLocaleDateString() : ""}</span>
+                  <span className="text-gray-400"> · {fmtDay(inc.confirmed_at || inc.created_at)}</span>
                   {inc.after_claim && (
                     <p className="mt-0.5 text-gray-500 italic">&ldquo;{inc.after_claim.slice(0, 110)}{inc.after_claim.length > 110 ? "…" : ""}&rdquo;</p>
                   )}

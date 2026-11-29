@@ -10,6 +10,8 @@
 import { useEffect, useState } from "react"
 import { apiFetch } from "@/lib/api"
 import { pagePath } from "@/components/scan/ScanFindings"
+import { PeriodPending } from "@/components/dashboard/YourFigures"
+import { fmtDay } from "@/lib/dates"
 
 type Deal = { id: string; name: string | null; amount: number | null; currency: string | null; created: string | null; closed: string | null }
 type Figures = {
@@ -19,13 +21,17 @@ type Figures = {
   won_amount_by_currency: Record<string, number> | null
   won_without_amount: number
   won_without_currency?: number
+  /** Deals in the period, none with a first page HubSpot recorded: a page's deal count is not known. */
+  deals_by_page_unknown?: boolean
 }
 type Period = { start: string; end: string }
 type Comparison = {
   change: { label: string; page?: string; first_read_at?: string; confirmed_at?: string }
   page: string
   status: string
-  ends?: string
+  before_days?: { days: number; days_available: number; complete_on: string }
+  after_days?: { days: number; days_available: number; complete_on: string }
+  complete_on?: string
   before?: Period
   after?: Period
   before_figures?: Figures
@@ -46,19 +52,13 @@ type Crm = {
   deals_with_tracked_page?: number
 }
 
-const day = (iso?: string | null) => {
-  if (!iso) return ""
-  const d = new Date(iso.length === 10 ? iso + "T00:00:00Z" : iso)
-  if (isNaN(d.getTime())) return ""
-  // as in Your figures: day and month; the year only when it is not this year
-  const sameYear = d.getUTCFullYear() === new Date().getUTCFullYear()
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(sameYear ? {} : { year: "numeric" }), timeZone: "UTC" })
-}
+const day = fmtDay
 const money = (v: number, cur: string) => {
   try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur, maximumFractionDigits: 2 }).format(v) }
   catch { return `${v.toLocaleString()} ${cur}` }
 }
 const formsCell = (v: number | null) => (v == null ? "—" : v.toLocaleString())
+const dealsCell = (f: Figures, deals: Deal[]) => (f.deals_by_page_unknown ? "—" : deals.length.toLocaleString())
 
 function Amounts({ f }: { f: Figures }) {
   const by = f.won_amount_by_currency
@@ -100,9 +100,12 @@ function BeforeAfter({ b, a }: { b: Figures; a: Figures }) {
       </tr></thead>
       <tbody>
         <tr><td className="text-gray-500">Form submissions on the page</td><td className="text-right">{formsCell(b.forms)}</td><td className="text-right font-medium">{formsCell(a.forms)}</td></tr>
-        <tr><td className="text-gray-500">Deals created</td><td className="text-right">{b.deals_created.length}</td><td className="text-right font-medium">{a.deals_created.length}</td></tr>
-        <tr><td className="text-gray-500">Deals won</td><td className="text-right">{b.deals_won.length}</td><td className="text-right font-medium">{a.deals_won.length}</td></tr>
+        <tr><td className="text-gray-500">Deals created</td><td className="text-right">{dealsCell(b, b.deals_created)}</td><td className="text-right font-medium">{dealsCell(a, a.deals_created)}</td></tr>
+        <tr><td className="text-gray-500">Deals won</td><td className="text-right">{dealsCell(b, b.deals_won)}</td><td className="text-right font-medium">{dealsCell(a, a.deals_won)}</td></tr>
       </tbody>
+      {(b.deals_by_page_unknown || a.deals_by_page_unknown) && (
+        <tfoot><tr><td colSpan={3} className="pt-1 text-[11px] text-gray-500">“—” for deals: HubSpot recorded no first page for the contacts on the deals of that period.</td></tr></tfoot>
+      )}
     </table>
   )
 }
@@ -160,13 +163,15 @@ export default function HubSpotFigures({ companyId }: { companyId: string | null
                   <tr key={p.page} className="border-t border-gray-100 align-top">
                     <td className="px-3 py-1.5 text-gray-800 break-all">
                       {pagePath(p.page)}
-                      <DealList title="Deals created" deals={p.deals_created} won={false} />
-                      <DealList title="Deals won" deals={p.deals_won} won={true} />
-                      <Amounts f={p} />
+                      {!p.deals_by_page_unknown && <>
+                        <DealList title="Deals created" deals={p.deals_created} won={false} />
+                        <DealList title="Deals won" deals={p.deals_won} won={true} />
+                        <Amounts f={p} />
+                      </>}
                     </td>
                     <td className="px-3 py-1.5 text-right">{formsCell(p.forms)}</td>
-                    <td className="px-3 py-1.5 text-right">{p.deals_created.length}</td>
-                    <td className="px-3 py-1.5 text-right">{p.deals_won.length}</td>
+                    <td className="px-3 py-1.5 text-right">{dealsCell(p, p.deals_created)}</td>
+                    <td className="px-3 py-1.5 text-right">{dealsCell(p, p.deals_won)}</td>
                   </tr>
                 ))}
                 {crm.site && (
@@ -186,8 +191,10 @@ export default function HubSpotFigures({ companyId }: { companyId: string | null
             </table>
             <div className="px-3 py-2 border-t border-gray-100 space-y-1 text-[11px] text-gray-500">
               <p>A form submission counts on the page HubSpot recorded it on. A deal counts on a page when a contact on the deal first reached your site on that page, as HubSpot’s tracking recorded it; nothing else ties a deal to a page.</p>
-              {crm.site && (
-                <p>{crm.deals_with_tracked_page} of {crm.site.deals_created.length} deals created in these days have a contact whose first page HubSpot recorded.</p>
+              {(crm.pages || []).some((p) => p.deals_by_page_unknown) ? (
+                <p>“—” for deals on a page: HubSpot recorded no first page for the contacts on any deal of these days (its tracking code was not on your pages when they first came, or the contacts were added by hand), so the page they came from is not known. The whole account row counts them.</p>
+              ) : crm.site && crm.site.deals_created.length > 0 && (crm.deals_with_tracked_page ?? 0) < crm.site.deals_created.length && (
+                <p>{crm.deals_with_tracked_page} of {crm.site.deals_created.length} deals created in these days have a contact whose first page HubSpot recorded; the others count only for the whole account.</p>
               )}
               {crm.forms_status === "no_permission" && (
                 <p>“—” for form submissions: HubSpot refused to show forms to this connection. In HubSpot, Connected apps → VectriOS → Data permissions: set the optional permission to All. Then Disconnect and Connect HubSpot here and, on HubSpot&apos;s page, tick “This includes access to the Forms API”.</p>
@@ -212,11 +219,11 @@ export default function HubSpotFigures({ companyId }: { companyId: string | null
                   <span className="text-gray-500"> · first read {day(c.change.first_read_at)}, confirmed {day(c.change.confirmed_at)}</span>
                 </p>
                 {c.before && c.after && (
-                  <p className="text-[11px] text-gray-500 mt-0.5">Before: {day(c.before.start)} – {day(c.before.end)} · After: {day(c.after.start)} – {day(c.after.end)}</p>
+                  <p className="text-[11px] text-gray-500 mt-0.5">Before: {day(c.before.start)} – {day(c.before.end)} · After: {day(c.after.start)} – {day(c.after.end)}{c.after.end >= new Date().toISOString().slice(0, 10) ? " (in progress)" : ""}</p>
                 )}
                 <div className="rounded bg-gray-50 px-3 py-2 mt-2">
-                  {c.status === "after_period_not_over" ? (
-                    <p className="text-xs text-gray-500 italic">The after period ends {day(c.ends)}.</p>
+                  {c.status === "period_not_complete" ? (
+                    <PeriodPending p={c} source="HubSpot" late="a day is counted once it is over" />
                   ) : c.status === "too_old" ? (
                     <p className="text-xs text-gray-500 italic">Older than the HubSpot history read (180 days).</p>
                   ) : c.status === "ok" && c.before_figures && c.after_figures ? (

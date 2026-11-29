@@ -10,9 +10,12 @@
 import { useEffect, useState } from "react"
 import { apiFetch } from "@/lib/api"
 import { pagePath } from "@/components/scan/ScanFindings"
+import { fmtDay } from "@/lib/dates"
 
 type GA4 = { sessions: number; engaged_sessions: number; engagement_rate: number | null; key_events: number }
-type GSC = { clicks: number; impressions: number; ctr: number | null; position: number | null } | null
+type GSC = { clicks: number; impressions: number; ctr: number | null; ctr_reliable?: boolean; position: number | null } | null
+type Days = { days: number; days_available: number; complete_on: string }
+type Pending = { before_days?: Days; after_days?: Days; complete_on?: string }
 type Period = { start: string; end: string }
 type Comparison = {
   change: { label: string; before?: string; after?: string; page?: string; first_read_at?: string; confirmed_at?: string }
@@ -20,14 +23,15 @@ type Comparison = {
   status: string
   before?: Period
   after?: Period
-  ga4: ({ status: string; ends?: string; before?: GA4; after?: GA4 }) | null
-  gsc: ({ status: string; ends?: string; before?: GSC; after?: GSC }) | null
+  ga4: ({ status: string; before?: GA4; after?: GA4 } & Pending) | null
+  gsc: ({ status: string; before?: GSC; after?: GSC } & Pending) | null
   other_changes: { label: string; page?: string; first_read_at?: string }[]
 }
 type Evidence = {
   google: { connected: boolean; property_id?: string | null; site_url?: string | null; needs?: string }
   window_days?: number
   min_sessions?: number
+  min_impressions?: number
   recent_days?: number
   pages?: { page: string; ga4?: GA4 | null; gsc?: GSC }[]
   /** What Search Console reported for the whole site in the same 28 days. */
@@ -76,11 +80,7 @@ type Choices = {
 const n = (v: number | null | undefined) => (v == null ? "—" : Math.round(v).toLocaleString())
 const pct = (v: number | null | undefined, d = 1) => (v == null ? "—" : `${(v * 100).toFixed(d)}%`)
 const pos = (v: number | null | undefined) => (v == null ? "—" : v.toFixed(1))
-const day = (iso?: string) => {
-  if (!iso) return ""
-  const d = new Date(iso.length === 10 ? iso + "T00:00:00Z" : iso)
-  return isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" })
-}
+const day = fmtDay
 
 function GoogleChoice({ companyId, onSaved }: { companyId: string; onSaved: () => void }) {
   const [c, setC] = useState<Choices | null>(null)
@@ -138,6 +138,22 @@ function BA() {
     </tr></thead>
   )
 }
+
+/** A period a source has not reported in full: what is in, and the day the comparison is shown. No partial figures. */
+export function PeriodPending({ p, source, late }: { p: Pending; source: string; late?: string }) {
+  const b = p.before_days, a = p.after_days
+  return (
+    <p className="text-xs text-gray-500 italic">
+      {b && b.days_available < b.days ? <>Before: {b.days_available} of {b.days} days reported. </> : null}
+      {a && <>After: {a.days_available} of {a.days} days reported{a.days_available === 0 ? " (the period has not started in the data yet)" : ""}. </>}
+      Compared from {fmtDay(p.complete_on)}, once {source} has reported every day{late ? ` (${late})` : ""}.
+    </p>
+  )
+}
+
+/** CTR only from enough impressions; clicks and impressions are always shown as Google reports them. */
+const ctrCell = (g?: GSC) => (g?.ctr_reliable === false ? "—" : pct(g?.ctr, 2))
+const lowCtr = (c: { before?: GSC; after?: GSC }) => c.before?.ctr_reliable === false || c.after?.ctr_reliable === false
 
 function Status({ s, minSessions }: { s: string; minSessions?: number }) {
   const t: Record<string, string> = {
@@ -245,11 +261,16 @@ export default function YourFigures({ companyId }: { companyId: string | null })
                       <td className="px-3 py-1.5 text-gray-800 break-all">{pagePath(p.page)}</td>
                       <td className="px-3 py-1.5 text-right">{n(p.gsc?.clicks)}</td>
                       <td className="px-3 py-1.5 text-right">{n(p.gsc?.impressions)}</td>
-                      <td className="px-3 py-1.5 text-right">{pct(p.gsc?.ctr, 2)}</td>
+                      <td className="px-3 py-1.5 text-right">{ctrCell(p.gsc)}</td>
                       <td className="px-3 py-1.5 text-right">{pos(p.gsc?.position)}</td>
                     </tr>))}</tbody>
                 </table>
                 <GscNote ev={ev} site={g!.site_url!.replace(/^sc-domain:/, "")} />
+                {(ev.pages || []).some((p) => p.gsc?.ctr_reliable === false) && (
+                  <p className="px-3 py-2 text-[11px] text-gray-500 italic border-t border-gray-100">
+                    CTR “—”: fewer than {ev.min_impressions ?? 200} impressions in these {ev.recent_days} days, where one click moves it by whole points. Clicks and impressions are as Google reports them.
+                  </p>
+                )}
               </div>
             )}
           </div>
@@ -272,14 +293,15 @@ export default function YourFigures({ companyId }: { companyId: string | null })
                 {c.before && c.after && (
                   <p className="text-[11px] text-gray-500 mt-0.5">
                     Before: {day(c.before.start)} – {day(c.before.end)} · After: {day(c.after.start)} – {day(c.after.end)}
+                    {c.after.end >= new Date().toISOString().slice(0, 10) ? " (in progress)" : ""}
                   </p>
                 )}
                 <div className="grid sm:grid-cols-2 gap-3 mt-2">
                   {c.ga4 && (
                     <div className="rounded bg-gray-50 px-3 py-2">
                       <p className="text-[11px] font-semibold text-gray-500 mb-1">Google Analytics · sessions started on the page</p>
-                      {c.ga4.status === "after_period_not_over" ? (
-                        <p className="text-xs text-gray-500 italic">The after period ends {day(c.ga4.ends)}.</p>
+                      {c.ga4.status === "period_not_complete" ? (
+                        <PeriodPending p={c.ga4} source="Google Analytics" />
                       ) : c.ga4.status === "ok" && c.ga4.before && c.ga4.after ? (
                         <>
                           <table className="w-full text-xs"><BA /><tbody>
@@ -294,15 +316,22 @@ export default function YourFigures({ companyId }: { companyId: string | null })
                   {c.gsc && (
                     <div className="rounded bg-gray-50 px-3 py-2">
                       <p className="text-[11px] font-semibold text-gray-500 mb-1">Search Console</p>
-                      {c.gsc.status === "after_period_not_over" ? (
-                        <p className="text-xs text-gray-500 italic">The after period ends {day(c.gsc.ends)}; Search Console reports with a delay of a few days.</p>
+                      {c.gsc.status === "period_not_complete" ? (
+                        <PeriodPending p={c.gsc} source="Search Console" late="it reports two to three days late" />
                       ) : c.gsc.status === "ok" ? (
+                        <>
                         <table className="w-full text-xs"><BA /><tbody>
                           <tr><td className="text-gray-500">Clicks</td><td className="text-right">{n(c.gsc.before?.clicks)}</td><td className="text-right font-medium">{n(c.gsc.after?.clicks)}</td></tr>
                           <tr><td className="text-gray-500">Impressions</td><td className="text-right">{n(c.gsc.before?.impressions)}</td><td className="text-right font-medium">{n(c.gsc.after?.impressions)}</td></tr>
-                          <tr><td className="text-gray-500">CTR</td><td className="text-right">{pct(c.gsc.before?.ctr, 2)}</td><td className="text-right font-medium">{pct(c.gsc.after?.ctr, 2)}</td></tr>
+                          {lowCtr(c.gsc) ? null : (
+                            <tr><td className="text-gray-500">CTR</td><td className="text-right">{pct(c.gsc.before?.ctr, 2)}</td><td className="text-right font-medium">{pct(c.gsc.after?.ctr, 2)}</td></tr>
+                          )}
                           <tr><td className="text-gray-500">Avg. position</td><td className="text-right">{pos(c.gsc.before?.position)}</td><td className="text-right font-medium">{pos(c.gsc.after?.position)}</td></tr>
                         </tbody></table>
+                        {lowCtr(c.gsc) && (
+                          <p className="text-[11px] text-gray-500 italic mt-1">CTR not compared: fewer than {ev.min_impressions ?? 200} impressions in a period.</p>
+                        )}
+                        </>
                       ) : <Status s={c.gsc.status} />}
                     </div>
                   )}

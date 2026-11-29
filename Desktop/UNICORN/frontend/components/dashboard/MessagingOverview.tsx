@@ -10,6 +10,7 @@
 import { Fragment, useEffect, useState } from "react"
 import { apiFetch } from "@/lib/api"
 import { pagePath, type Findings, type Quote } from "@/components/scan/ScanFindings"
+import { fmtDay } from "@/lib/dates"
 
 /** reading: a reading of this site started minutes ago (GET /messaging starts one when nothing current exists). */
 export type Site = { domain: string; you: boolean; findings: Findings | null; read_at: string | null; current?: boolean; reading?: boolean }
@@ -70,11 +71,7 @@ export function LineChanges({ changes }: { changes: LineChange[] }) {
   )
 }
 
-function fmtDate(iso: string | null): string {
-  if (!iso) return ""
-  const d = new Date(iso.endsWith("Z") || iso.includes("+") ? iso : iso + "Z")
-  return isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { day: "numeric", month: "short" })
-}
+const fmtDate = (iso: string | null) => fmtDay(iso)
 
 const NF = <span className="italic text-gray-400">Not found</span>
 /** The homepage did not render on this reading: an empty first-screen line is "not read", not "not found". */
@@ -363,14 +360,15 @@ export default function MessagingOverview({ companyId, reloadKey = 0 }: { compan
 
           <div className="border-t border-gray-200"><SideBySide sites={sites} /></div>
           <p className="px-5 py-3 text-[11px] text-gray-500 border-t border-gray-100">
-            Quotes are copied from the page linked under them and checked to appear there. &ldquo;Not found&rdquo; means no
-            sentence on the pages read says it. No score is computed.
+            Quotes are copied from the page linked under them and checked to appear there. &ldquo;Not found&rdquo; means VectriOS
+            found no sentence that says it on the pages read. No score is computed.
           </p>
           <div className="border-t border-gray-200 px-5 py-4">
             <h3 className="text-sm font-semibold text-gray-900">Changes on these lines</h3>
             <p className="text-xs text-gray-500 mb-3">
               Who it is for, what it says it is, the promise, customer count, ratings, prices, free offer and sales
-              contact, for your site and each competitor.
+              contact, for your site and each competitor. Headline changes are listed under Messaging changes (your
+              site) and Competitors monitored.
             </p>
             <LineChanges changes={data.changes || []} />
           </div>

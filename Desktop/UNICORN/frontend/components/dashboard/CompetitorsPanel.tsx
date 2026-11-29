@@ -2,6 +2,7 @@
 import { apiFetch } from "@/lib/api"
 
 import { useEffect, useState } from "react"
+import { fmtDay } from "@/lib/dates"
 
 // The competitors a customer watches. Each one's homepage is read every night
 // by the monitoring job, alongside the customer's own site, and that reading is
@@ -24,7 +25,7 @@ interface Competitor {
   headline_read_at?: string | null
   headline_changes?: { detected_at: string | null; page_type: string | null; url: string; before: string | null; after: string | null }[]
   headline_comparisons?: number
-  changes?: { detected_at: string | null; page_type: string | null; url: string; change_type: string; label: string; before: string | null; after: string | null }[]
+  changes?: { detected_at: string | null; first_read_at?: string | null; confirmed_at?: string | null; page_type: string | null; url: string; change_type: string; label: string; before: string | null; after: string | null }[]
   current?: { subhead?: string | null; main_cta?: string | null }
 }
 
@@ -34,12 +35,7 @@ interface Props {
   onChange?: () => void
 }
 
-function fmtDate(iso: string | null): string {
-  if (!iso) return ""
-  const d = new Date(iso)
-  if (isNaN(d.getTime())) return ""
-  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })
-}
+const fmtDate = (iso: string | null) => fmtDay(iso)
 
 // Quotes are shown whole up to 120 characters, then cut at a word.
 function clip(s: string | null | undefined): string {
@@ -178,7 +174,7 @@ export default function CompetitorsPanel({ companyId, onChange }: Props) {
                 ) : null}
                 {(c.changes || []).slice(0, 5).map((ch, i) => (
                   <p key={i} className="text-xs text-amber-700 mt-1">
-                    {ch.label.charAt(0).toUpperCase() + ch.label.slice(1)} changed {fmtDate(ch.detected_at)}:{" "}
+                    {ch.label.charAt(0).toUpperCase() + ch.label.slice(1)} changed · first read {fmtDate(ch.first_read_at || ch.detected_at)}{ch.confirmed_at ? `, confirmed ${fmtDate(ch.confirmed_at)}` : ""}:{" "}
                     <span className="italic">&ldquo;{clip(ch.before)}&rdquo;</span> {"\u2192"}{" "}
                     <span className="italic">&ldquo;{clip(ch.after)}&rdquo;</span>
                   </p>

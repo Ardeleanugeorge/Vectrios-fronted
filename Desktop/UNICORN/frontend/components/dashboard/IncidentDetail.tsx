@@ -1,6 +1,7 @@
 "use client"
 import { useState, useEffect } from "react"
 import { apiFetch } from "@/lib/api"
+import { fmtDay } from "@/lib/dates"
 
 interface Incident {
   id: string
@@ -17,6 +18,8 @@ interface Incident {
   confidence: number | null
   status: string
   created_at: string | null
+  first_read_at?: string | null
+  confirmed_at?: string | null
 }
 
 /** Changes read from the rendered page (services/page_elements); these have a before/after in Your figures. */
@@ -81,25 +84,29 @@ export default function IncidentDetail({ incident, onStatusChange }: Props) {
     setMarking(false)
   }
 
-  const sevColor = incident.severity === "critical" ? "border-red-300 bg-red-50" :
-    incident.severity === "high" ? "border-orange-300 bg-orange-50" :
-    "border-amber-200 bg-amber-50"
+  // No severity label (29 Nov 2026): it came from the retired score and read "moderate" on every
+  // change. A change is shown with its dates; what it means is for the reader to judge.
+  // Two moments: the first nightly reading that showed the new version, and the next one that confirmed it.
+  const firstRead = fmtDay(incident.first_read_at)
+  const confirmedText = fmtDay(incident.confirmed_at || incident.created_at)
 
   return (
-    <div className={`rounded-xl border overflow-hidden ${sevColor}`}>
+    <div className="rounded-xl border border-gray-200 bg-gray-50 overflow-hidden">
       {/* Header */}
       <div className="px-5 py-4 border-b border-white/60">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">{changeTypeLabel[incident.change_type] || "Page changed"}</p>
             <p className="text-sm font-semibold text-gray-900">{incident.url}</p>
-            <p className="text-xs text-gray-500 mt-0.5">Detected {incident.created_at ? new Date(incident.created_at).toLocaleString() : ""}</p>
+            {(firstRead || confirmedText) && (
+              <p className="text-xs text-gray-500 mt-0.5">
+                {firstRead && <>First read {firstRead}</>}{firstRead && confirmedText ? " · " : ""}{confirmedText && <>Confirmed {confirmedText}</>}
+              </p>
+            )}
           </div>
-          <span className={`px-2 py-0.5 text-xs font-semibold rounded-full border shrink-0 ${
-            status === "resolved" ? "bg-emerald-50 border-emerald-200 text-emerald-700" :
-            incident.severity === "critical" ? "bg-red-50 border-red-200 text-red-700" :
-            "bg-amber-50 border-amber-200 text-amber-700"
-          }`}>{status === "resolved" ? "Resolved" : incident.severity}</span>
+          {status === "resolved" && (
+            <span className="px-2 py-0.5 text-xs font-semibold rounded-full border shrink-0 bg-emerald-50 border-emerald-200 text-emerald-700">Resolved</span>
+          )}
         </div>
       </div>
 
