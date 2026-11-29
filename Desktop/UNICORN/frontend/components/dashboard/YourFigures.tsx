@@ -10,7 +10,7 @@
 import { useEffect, useState } from "react"
 import { apiFetch } from "@/lib/api"
 import { pagePath } from "@/components/scan/ScanFindings"
-import { fmtDay, readAndConfirmed } from "@/lib/dates"
+import { fmtDay } from "@/lib/dates"
 
 type GA4 = { sessions: number; engaged_sessions: number; engagement_rate: number | null; key_events: number }
 type GSC = { clicks: number; impressions: number; ctr: number | null; ctr_reliable?: boolean; position: number | null } | null
@@ -155,6 +155,58 @@ export function PeriodPending({ p, source, late }: { p: Pending; source: string;
 const ctrCell = (g?: GSC) => (g?.ctr_reliable === false ? "—" : pct(g?.ctr, 2))
 const lowCtr = (c: { before?: GSC; after?: GSC }) => c.before?.ctr_reliable === false || c.after?.ctr_reliable === false
 
+export type { Comparison as GoogleComparison, Evidence as GoogleEvidence }
+
+/**
+ * Google Analytics and Search Console around one change on the customer's site: the two periods'
+ * figures once both are complete; until then the days reported and the day of the comparison.
+ * Shown inside the change's card in What changed (one place per change, 29 Nov 2026).
+ */
+export function GoogleAround({ c, ev }: { c: Comparison; ev: Evidence }) {
+  return (
+    <>
+      {c.ga4 && (
+        <div className="rounded bg-gray-50 px-3 py-2">
+          <p className="text-[11px] font-semibold text-gray-500 mb-1">Google Analytics · sessions started on the page</p>
+          {c.ga4.status === "period_not_complete" ? (
+            <PeriodPending p={c.ga4} source="Google Analytics" />
+          ) : c.ga4.status === "ok" && c.ga4.before && c.ga4.after ? (
+            <>
+              <table className="w-full text-xs"><BA /><tbody>
+                <tr><td className="text-gray-500">Sessions</td><td className="text-right">{n(c.ga4.before.sessions)}</td><td className="text-right font-medium">{n(c.ga4.after.sessions)}</td></tr>
+                <tr><td className="text-gray-500">Engagement rate</td><td className="text-right">{pct(c.ga4.before.engagement_rate)}</td><td className="text-right font-medium">{pct(c.ga4.after.engagement_rate)}</td></tr>
+                <tr><td className="text-gray-500">Key events</td><td className="text-right">{n(c.ga4.before.key_events)}</td><td className="text-right font-medium">{n(c.ga4.after.key_events)}</td></tr>
+              </tbody></table>
+            </>
+          ) : <Status s={c.ga4.status} minSessions={ev.min_sessions} />}
+        </div>
+      )}
+      {c.gsc && (
+        <div className="rounded bg-gray-50 px-3 py-2">
+          <p className="text-[11px] font-semibold text-gray-500 mb-1">Search Console</p>
+          {c.gsc.status === "period_not_complete" ? (
+            <PeriodPending p={c.gsc} source="Search Console" late="it reports two to three days late" />
+          ) : c.gsc.status === "ok" ? (
+            <>
+            <table className="w-full text-xs"><BA /><tbody>
+              <tr><td className="text-gray-500">Clicks</td><td className="text-right">{n(c.gsc.before?.clicks)}</td><td className="text-right font-medium">{n(c.gsc.after?.clicks)}</td></tr>
+              <tr><td className="text-gray-500">Impressions</td><td className="text-right">{n(c.gsc.before?.impressions)}</td><td className="text-right font-medium">{n(c.gsc.after?.impressions)}</td></tr>
+              {lowCtr(c.gsc) ? null : (
+                <tr><td className="text-gray-500">CTR</td><td className="text-right">{pct(c.gsc.before?.ctr, 2)}</td><td className="text-right font-medium">{pct(c.gsc.after?.ctr, 2)}</td></tr>
+              )}
+              <tr><td className="text-gray-500">Avg. position</td><td className="text-right">{pos(c.gsc.before?.position)}</td><td className="text-right font-medium">{pos(c.gsc.after?.position)}</td></tr>
+            </tbody></table>
+            {lowCtr(c.gsc) && (
+              <p className="text-[11px] text-gray-500 italic mt-1">CTR not compared: fewer than {ev.min_impressions ?? 200} impressions in a period.</p>
+            )}
+            </>
+          ) : <Status s={c.gsc.status} />}
+        </div>
+      )}
+    </>
+  )
+}
+
 function Status({ s, minSessions }: { s: string; minSessions?: number }) {
   const t: Record<string, string> = {
     not_enough_visits: `Not enough visits to compare (fewer than ${minSessions ?? 200} sessions in a period).`,
@@ -187,19 +239,7 @@ export default function YourFigures({ companyId }: { companyId: string | null })
   const ready = g?.connected && !g.needs && (g.property_id || g.site_url)
 
   return (
-    <section id="your-figures" className="bg-white border border-gray-200 rounded-xl px-5 py-5 scroll-mt-4">
-      <div className="flex items-start justify-between gap-4 mb-3">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-900">Your figures</h2>
-          <p className="text-sm text-gray-600 mt-0.5">
-            Google Analytics and Search Console for your monitored pages, as Google reports them. Shown side by side with
-            the readings; never combined, never turned into an estimate.
-          </p>
-        </div>
-        {ready && !choosing && (
-          <button onClick={() => setChoosing(true)} className="text-xs text-indigo-700 hover:underline shrink-0">Change property</button>
-        )}
-      </div>
+    <div>
 
       {err && <p className="text-sm text-red-600">Could not load your figures ({err}).</p>}
       {!err && !ev && <p className="text-sm text-gray-500 animate-pulse">Loading…</p>}
@@ -219,8 +259,9 @@ export default function YourFigures({ companyId }: { companyId: string | null })
             {g!.property_id ? <>GA4 property {g!.property_id}</> : <>No GA4 property chosen</>}
             {" · "}
             {g!.site_url ? <>Search Console {g!.site_url}</> : <>No Search Console site chosen</>}
+            {" · "}
+            <button onClick={() => setChoosing(true)} className="text-indigo-700 hover:underline">Change</button>
           </p>
-          <h3 className="text-sm font-semibold text-gray-900 mt-2">Last {ev.recent_days} days, per monitored page</h3>
           <div className="mt-2 grid gap-4 lg:grid-cols-2">
             {g!.property_id && (
               <div className="rounded-lg border border-gray-200">
@@ -274,79 +315,8 @@ export default function YourFigures({ companyId }: { companyId: string | null })
               </div>
             )}
           </div>
-
-          <h3 className="text-sm font-semibold text-gray-900 mt-6">Before and after your changes</h3>
-          <p className="text-xs text-gray-500 mb-2">
-            The {ev.window_days} days before the first reading that showed a change, and the {ev.window_days} days from its
-            confirmation. A description of the two periods, not the effect of the change: other things change in the same weeks.
-          </p>
-          {(ev.comparisons || []).length === 0 && (
-            <p className="text-sm text-gray-600">No confirmed change on your site yet.</p>
-          )}
-          <ul className="space-y-3">
-            {(ev.comparisons || []).map((c, i) => (
-              <li key={i} className="rounded-lg border border-gray-200 px-4 py-3 text-sm">
-                <p className="text-gray-900">
-                  <span className="font-semibold">{c.change.label.charAt(0).toUpperCase() + c.change.label.slice(1)}</span> changed on {pagePath(c.page)}
-                  <span className="text-gray-500"> · {readAndConfirmed(c.change.first_read_at, c.change.confirmed_at)}</span>
-                </p>
-                {c.before && c.after && (
-                  <p className="text-[11px] text-gray-500 mt-0.5">
-                    Before: {day(c.before.start)} – {day(c.before.end)} · After: {day(c.after.start)} – {day(c.after.end)}
-                    {c.after.end >= new Date().toISOString().slice(0, 10) ? " (in progress)" : ""}
-                  </p>
-                )}
-                <div className="grid sm:grid-cols-2 gap-3 mt-2">
-                  {c.ga4 && (
-                    <div className="rounded bg-gray-50 px-3 py-2">
-                      <p className="text-[11px] font-semibold text-gray-500 mb-1">Google Analytics · sessions started on the page</p>
-                      {c.ga4.status === "period_not_complete" ? (
-                        <PeriodPending p={c.ga4} source="Google Analytics" />
-                      ) : c.ga4.status === "ok" && c.ga4.before && c.ga4.after ? (
-                        <>
-                          <table className="w-full text-xs"><BA /><tbody>
-                            <tr><td className="text-gray-500">Sessions</td><td className="text-right">{n(c.ga4.before.sessions)}</td><td className="text-right font-medium">{n(c.ga4.after.sessions)}</td></tr>
-                            <tr><td className="text-gray-500">Engagement rate</td><td className="text-right">{pct(c.ga4.before.engagement_rate)}</td><td className="text-right font-medium">{pct(c.ga4.after.engagement_rate)}</td></tr>
-                            <tr><td className="text-gray-500">Key events</td><td className="text-right">{n(c.ga4.before.key_events)}</td><td className="text-right font-medium">{n(c.ga4.after.key_events)}</td></tr>
-                          </tbody></table>
-                        </>
-                      ) : <Status s={c.ga4.status} minSessions={ev.min_sessions} />}
-                    </div>
-                  )}
-                  {c.gsc && (
-                    <div className="rounded bg-gray-50 px-3 py-2">
-                      <p className="text-[11px] font-semibold text-gray-500 mb-1">Search Console</p>
-                      {c.gsc.status === "period_not_complete" ? (
-                        <PeriodPending p={c.gsc} source="Search Console" late="it reports two to three days late" />
-                      ) : c.gsc.status === "ok" ? (
-                        <>
-                        <table className="w-full text-xs"><BA /><tbody>
-                          <tr><td className="text-gray-500">Clicks</td><td className="text-right">{n(c.gsc.before?.clicks)}</td><td className="text-right font-medium">{n(c.gsc.after?.clicks)}</td></tr>
-                          <tr><td className="text-gray-500">Impressions</td><td className="text-right">{n(c.gsc.before?.impressions)}</td><td className="text-right font-medium">{n(c.gsc.after?.impressions)}</td></tr>
-                          {lowCtr(c.gsc) ? null : (
-                            <tr><td className="text-gray-500">CTR</td><td className="text-right">{pct(c.gsc.before?.ctr, 2)}</td><td className="text-right font-medium">{pct(c.gsc.after?.ctr, 2)}</td></tr>
-                          )}
-                          <tr><td className="text-gray-500">Avg. position</td><td className="text-right">{pos(c.gsc.before?.position)}</td><td className="text-right font-medium">{pos(c.gsc.after?.position)}</td></tr>
-                        </tbody></table>
-                        {lowCtr(c.gsc) && (
-                          <p className="text-[11px] text-gray-500 italic mt-1">CTR not compared: fewer than {ev.min_impressions ?? 200} impressions in a period.</p>
-                        )}
-                        </>
-                      ) : <Status s={c.gsc.status} />}
-                    </div>
-                  )}
-                </div>
-                {c.other_changes.length > 0 && (
-                  <p className="text-[11px] text-amber-700 mt-2">
-                    Also changed in these periods: {c.other_changes.map((o) => `${o.label}${o.page ? ` (${pagePath(o.page)})` : ""}, ${day(o.first_read_at)}`).join("; ")}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p className="text-[11px] text-gray-400 mt-3">Figures as Google reports them; VectriOS estimates none.</p>
         </>
       )}
-    </section>
+    </div>
   )
 }

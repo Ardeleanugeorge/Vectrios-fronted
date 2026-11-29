@@ -11,7 +11,8 @@
  * consecutive nightly readings.
  */
 import { useState } from "react"
-import PageIncidentsPanel from "./PageIncidentsPanel"
+import WhatChanged from "./WhatChanged"
+import { fmtDay } from "@/lib/dates"
 import CompetitorsPanel from "./CompetitorsPanel"
 import MessagingOverview from "./MessagingOverview"
 import YourFigures from "./YourFigures"
@@ -41,114 +42,62 @@ export default function MonitoringLayer({ monitoringStatus, trialDays, companyId
 
   return (
     <div className="space-y-6">
-      {/* MONITORING STATUS STRIP */}
+      {/* One status line (29 Nov 2026): it said "live", "last reading", "next", "every night" and
+          "on schedule" in five boxes, and the plan a second time. The plan is in the top bar. */}
       {!!currentPlan && (() => {
-        const lastEval = monitoringStatus.last_evaluated_at
-          ? new Date(monitoringStatus.last_evaluated_at)
-          : null
+        const lastEval = monitoringStatus.last_evaluated_at ? new Date(monitoringStatus.last_evaluated_at) : null
         const nowMs = Date.now()
-
-        const formatAgo = (d: Date) => {
-          const diffMs = nowMs - d.getTime()
-          const diffH = Math.floor(diffMs / 3_600_000)
-          const diffM = Math.floor(diffMs / 60_000)
-          if (diffH >= 24) return `${Math.floor(diffH / 24)}d ago`
-          if (diffH >= 1) return `${diffH}h ago`
-          if (diffM >= 1) return `${diffM}m ago`
-          return "just now"
+        const ago = (d: Date) => {
+          const h = Math.floor((nowMs - d.getTime()) / 3_600_000), m = Math.floor((nowMs - d.getTime()) / 60_000)
+          return h >= 24 ? `${Math.floor(h / 24)}d ago` : h >= 1 ? `${h}h ago` : m >= 1 ? `${m}m ago` : "just now"
         }
-
-        const formatNextIn = (d: Date) => {
-          const nextMs = d.getTime() + 24 * 3_600_000
-          const diffMs = nextMs - nowMs
-          if (diffMs <= 0) return "soon"
-          const h = Math.floor(diffMs / 3_600_000)
-          const m = Math.floor((diffMs % 3_600_000) / 60_000)
-          if (h >= 1) return `~${h}h`
-          return `~${m}m`
-        }
-
-        const lastScanLabel = lastEval ? formatAgo(lastEval) : "—"
-        const nextScanLabel = lastEval ? formatNextIn(lastEval) : "~24h"
-        const planLabel = currentPlan.charAt(0).toUpperCase() + currentPlan.slice(1)
-        const trialLabel = trialDays ? ` · Trial: ${trialDays} day${trialDays === 1 ? "" : "s"} left` : ""
-
+        const late = lastEval ? (nowMs - lastEval.getTime()) / 60_000 > 26 * 60 : false
+        const nextIn = (() => {
+          if (!lastEval) return "tonight"
+          const ms = lastEval.getTime() + 24 * 3_600_000 - nowMs
+          if (ms <= 0) return "soon"
+          const h = Math.floor(ms / 3_600_000)
+          return h >= 1 ? `in ~${h}h` : `in ~${Math.floor((ms % 3_600_000) / 60_000)}m`
+        })()
         return (
-          <div className="flex flex-wrap items-center gap-px rounded-2xl overflow-hidden border border-gray-200 bg-white text-sm">
-            {/* Status dot */}
-            <div className="flex items-center gap-2.5 px-5 py-3.5 bg-gray-50 border-r border-gray-200/70">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-              </span>
-              <span className="text-emerald-600 font-medium text-xs uppercase tracking-wide">Live</span>
-            </div>
-
-            {/* Last scan */}
-            <div className="flex items-center gap-2 px-5 py-3.5 bg-gray-50 border-r border-gray-200/70">
-              <span className="text-gray-600 text-xs">Last reading</span>
-              <span className="text-gray-900 font-semibold text-xs">{lastScanLabel}</span>
-            </div>
-
-            {/* Next scan */}
-            <div className="flex items-center gap-2 px-5 py-3.5 bg-gray-50 border-r border-gray-200/70">
-              <span className="text-gray-600 text-xs">Next</span>
-              <span className="text-blue-600 font-semibold text-xs">{nextScanLabel}</span>
-            </div>
-
-            {/* Cadence */}
-            <div className="flex items-center gap-2 px-5 py-3.5 bg-gray-50 border-r border-gray-200/70">
-              <span className="text-gray-600 text-xs">Cadence</span>
-              <span className="text-gray-700 font-medium text-xs">Every night</span>
-            </div>
-
-            {/* SLA band */}
-            <div className="flex items-center gap-2 px-5 py-3.5 bg-gray-50 border-r border-gray-200/70">
-              {(() => {
-                const band = (() => {
-                  if (!lastEval) return "unknown"
-                  const minutesSince = Math.floor((nowMs - lastEval.getTime()) / 60_000)
-                  if (minutesSince <= 26 * 60) return "on-track"
-                  if (minutesSince <= 36 * 60) return "warning"
-                  return "breach"
-                })()
-                const cls = band === "on-track"
-                  ? "text-emerald-600 bg-emerald-400/10 border-emerald-400/20"
-                  : band === "warning"
-                  ? "text-indigo-600 bg-indigo-50 border-indigo-200"
-                  : "text-red-600 bg-red-400/10 border-red-400/20"
-                const label = band === "on-track" ? "Monitoring On Schedule" : band === "warning" ? "SLA Warning" : band === "breach" ? "SLA Breach" : "SLA"
-                return (
-                  <span className={`px-2.5 py-0.5 rounded-full border text-xs font-semibold ${cls}`}>
-                    {label}
-                  </span>
-                )
-              })()}
-            </div>
-
-            {/* Plan */}
-            <div className="flex items-center gap-2 px-5 py-3.5 bg-gray-50 ml-auto">
-              <span className="px-2.5 py-0.5 rounded-full bg-indigo-600/10 border border-indigo-600/20 text-blue-600 font-semibold text-xs tracking-wide">
-                {planLabel}{trialLabel}
-              </span>
-            </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-xs text-gray-600">
+            <span className="flex items-center gap-1.5">
+              <span className={`inline-flex rounded-full h-2 w-2 ${late ? "bg-amber-500" : "bg-emerald-500"}`} />
+              <span className={`font-semibold ${late ? "text-amber-700" : "text-emerald-700"}`}>{late ? "Reading late" : "Monitoring"}</span>
+            </span>
+            <span>Read every night</span>
+            <span className="text-gray-300">·</span>
+            <span>Last reading <span className="font-medium text-gray-900">{lastEval ? `${fmtDay(lastEval.toISOString())}, ${ago(lastEval)}` : "not yet"}</span></span>
+            <span className="text-gray-300">·</span>
+            <span>Next <span className="font-medium text-gray-900">{nextIn}</span></span>
+            {!!trialDays && (<><span className="text-gray-300">·</span><span>Trial: {trialDays} day{trialDays === 1 ? "" : "s"} left</span></>)}
           </div>
         )
       })()}
 
+      {/* Every confirmed change, yours and your competitors', once - with your figures around yours */}
+      <WhatChanged companyId={companyId} />
+
       <MessagingOverview companyId={companyId} reloadKey={reloadKey} />
 
-      {/* Your own GA4 and Search Console figures, next to the readings */}
-      <YourFigures companyId={companyId} />
+      {/* The last 28 days of your own figures, in one place */}
+      <section id="your-figures" className="bg-white border border-gray-200 rounded-xl px-5 py-5 scroll-mt-4">
+        <h2 className="text-lg font-semibold text-gray-900">Your figures</h2>
+        <p className="text-sm text-gray-600 mt-0.5 mb-3">The last 28 days on your monitored pages.</p>
+        <YourFigures companyId={companyId} />
+        <HubSpotFigures companyId={companyId} />
+      </section>
 
-      {/* Your own HubSpot figures (form submissions, deals created, deals won), shown when HubSpot is connected */}
-      <HubSpotFigures companyId={companyId} />
-
-      {/* Confirmed changes on your own pages */}
-      <PageIncidentsPanel companyId={companyId} />
-
-      {/* The competitors you watch: add, remove, their headline changes */}
+      {/* The competitors you watch: add, remove */}
       <CompetitorsPanel companyId={companyId} onChange={() => setReloadKey((k) => k + 1)} />
+
+      {/* How to read this page: said once */}
+      <section className="rounded-xl border border-gray-200 bg-gray-50 px-5 py-4 text-xs text-gray-600 space-y-1.5">
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">How to read this page</p>
+        <p>Quotes are copied from the page linked under them and checked to appear there. &ldquo;Not found&rdquo; means VectriOS found no sentence that says it on the pages read.</p>
+        <p>A change is shown once the new version is read again on another day&apos;s reading. A version read once (an A/B test, a one-day banner) is not shown.</p>
+        <p>Your figures are shown as Google and HubSpot report them: each source apart, never combined, nothing estimated. Around a change, the 14 days before its first reading and the 14 days from its confirmation describe those weeks; they do not measure the effect of the change. No score is computed.</p>
+      </section>
     </div>
   )
 }

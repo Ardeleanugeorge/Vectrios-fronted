@@ -2,7 +2,7 @@
 import { apiFetch } from "@/lib/api"
 
 import { useEffect, useState } from "react"
-import { fmtDay, readAndConfirmed } from "@/lib/dates"
+import { fmtDay } from "@/lib/dates"
 
 // The competitors a customer watches. Each one's homepage is read every night
 // by the monitoring job, alongside the customer's own site, and that reading is
@@ -36,13 +36,6 @@ interface Props {
 }
 
 const fmtDate = (iso: string | null) => fmtDay(iso)
-
-// Quotes are shown whole up to 120 characters, then cut at a word.
-function clip(s: string | null | undefined): string {
-  const t = (s || "").trim()
-  if (t.length <= 120) return t
-  return t.slice(0, Math.max(t.lastIndexOf(" ", 120), 80)) + "\u2026"
-}
 
 function readingStatus(c: Competitor): string {
   if (!c.readings) return "First reading in progress"
@@ -161,29 +154,12 @@ export default function CompetitorsPanel({ companyId, onChange }: Props) {
                   {c.label ? `${c.domain} · ` : ""}
                   {readingStatus(c)}
                   {c.last_read ? ` · last read ${fmtDate(c.last_read)}` : ""}
+                  {(c.changes || []).length > 0
+                    ? ` · ${(c.changes || []).length} headline change${(c.changes || []).length > 1 ? "s" : ""}, in What changed`
+                    : (c.headline_comparisons || 0) > 0
+                      ? ` · no headline change in ${c.headline_comparisons} comparison${c.headline_comparisons === 1 ? "" : "s"}`
+                      : ""}
                 </p>
-                {c.headline ? (
-                  <p className="text-xs text-gray-700 mt-1">
-                    Headline: <span className="italic">&ldquo;{clip(c.headline)}&rdquo;</span>
-                  </p>
-                ) : null}
-                {c.current?.main_cta ? (
-                  <p className="text-xs text-gray-600 mt-0.5">
-                    Main button: <span className="italic">&ldquo;{clip(c.current.main_cta)}&rdquo;</span>
-                  </p>
-                ) : null}
-                {(c.changes || []).slice(0, 5).map((ch, i) => (
-                  <p key={i} className="text-xs text-amber-700 mt-1">
-                    {ch.label.charAt(0).toUpperCase() + ch.label.slice(1)} changed · {readAndConfirmed(ch.first_read_at || ch.detected_at, ch.confirmed_at)}:{" "}
-                    <span className="italic">&ldquo;{clip(ch.before)}&rdquo;</span> {"\u2192"}{" "}
-                    <span className="italic">&ldquo;{clip(ch.after)}&rdquo;</span>
-                  </p>
-                ))}
-                {!(c.changes || []).length && (c.headline_comparisons || 0) > 0 ? (
-                  <p className="text-xs text-gray-500 mt-1">
-                    No change found across {c.headline_comparisons} comparison{c.headline_comparisons === 1 ? "" : "s"}.
-                  </p>
-                ) : null}
                 {c.readings >= 2 && (c.headline_comparisons || 0) === 0 ? (
                   <p className="text-xs text-gray-500 mt-1">
                     No comparable pair of readings yet: a change shows once two readings of this site are made the same way.

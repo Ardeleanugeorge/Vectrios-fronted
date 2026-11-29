@@ -11,7 +11,7 @@ import { useEffect, useState } from "react"
 import { apiFetch } from "@/lib/api"
 import { pagePath } from "@/components/scan/ScanFindings"
 import { PeriodPending } from "@/components/dashboard/YourFigures"
-import { fmtDay, readAndConfirmed } from "@/lib/dates"
+import { fmtDay } from "@/lib/dates"
 
 type Deal = { id: string; name: string | null; amount: number | null; currency: string | null; created: string | null; closed: string | null }
 type Figures = {
@@ -99,7 +99,7 @@ function BeforeAfter({ b, a }: { b: Figures; a: Figures }) {
         <th /><th className="text-right font-medium">Before</th><th className="text-right font-medium">After</th>
       </tr></thead>
       <tbody>
-        <tr><td className="text-gray-500">Form submissions on the page</td><td className="text-right">{formsCell(b.forms)}</td><td className="text-right font-medium">{formsCell(a.forms)}</td></tr>
+        <tr><td className="text-gray-500">Form submissions</td><td className="text-right">{formsCell(b.forms)}</td><td className="text-right font-medium">{formsCell(a.forms)}</td></tr>
         <tr><td className="text-gray-500">Deals created</td><td className="text-right">{dealsCell(b, b.deals_created)}</td><td className="text-right font-medium">{dealsCell(a, a.deals_created)}</td></tr>
         <tr><td className="text-gray-500">Deals won</td><td className="text-right">{dealsCell(b, b.deals_won)}</td><td className="text-right font-medium">{dealsCell(a, a.deals_won)}</td></tr>
       </tbody>
@@ -107,6 +107,24 @@ function BeforeAfter({ b, a }: { b: Figures; a: Figures }) {
         <tfoot><tr><td colSpan={3} className="pt-1 text-[11px] text-gray-500">“—” for deals: HubSpot recorded no first page for the contacts on the deals of that period.</td></tr></tfoot>
       )}
     </table>
+  )
+}
+
+export type { Comparison as HubSpotComparison, Crm as HubSpotCrm }
+
+/** HubSpot around one change on the customer's site, inside the change's card in What changed. */
+export function HubSpotAround({ c }: { c: Comparison }) {
+  return (
+    <div className="rounded bg-gray-50 px-3 py-2">
+      <p className="text-[11px] font-semibold text-gray-500 mb-1">HubSpot · on the page</p>
+      {c.status === "period_not_complete" ? (
+        <PeriodPending p={c} source="HubSpot" late="a day is counted once it is over" />
+      ) : c.status === "too_old" ? (
+        <p className="text-xs text-gray-500 italic">Older than the HubSpot history read (180 days).</p>
+      ) : c.status === "ok" && c.before_figures && c.after_figures ? (
+        <BeforeAfter b={c.before_figures} a={c.after_figures} />
+      ) : <p className="text-xs text-gray-500 italic">No dates for this change.</p>}
+    </div>
   )
 }
 
@@ -131,12 +149,9 @@ export default function HubSpotFigures({ companyId }: { companyId: string | null
   const ready = crm && h?.connected && !h.needs && crm.status === "ok"
 
   return (
-    <section id="hubspot-figures" className="bg-white border border-gray-200 rounded-xl px-5 py-5 scroll-mt-4">
-      <h2 className="text-lg font-semibold text-gray-900">Your pipeline (HubSpot)</h2>
-      <p className="text-sm text-gray-600 mt-0.5">
-        Form submissions, deals created and deals won, as HubSpot reports them. Shown apart; amounts only as HubSpot holds
-        them; no deal is credited to a change on a page.
-      </p>
+    <div id="hubspot-figures" className="mt-5">
+      <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">HubSpot</p>
+      <p className="text-[11px] text-gray-500">Form submissions, deals created and deals won, each shown apart; amounts in their own currency</p>
 
       {err && <p className="text-sm text-red-600 mt-2">Could not load your HubSpot figures ({err}).</p>}
       {!err && !crm && <p className="text-sm text-gray-500 animate-pulse mt-2">Loading…</p>}
@@ -149,7 +164,6 @@ export default function HubSpotFigures({ companyId }: { companyId: string | null
 
       {ready && (
         <>
-          <h3 className="text-sm font-semibold text-gray-900 mt-4">Last {crm.recent_days} days, per monitored page</h3>
           <div className="mt-2 rounded-lg border border-gray-200">
             <table className="w-full text-xs">
               <thead><tr className="text-left text-gray-500">
@@ -204,43 +218,8 @@ export default function HubSpotFigures({ companyId }: { companyId: string | null
               )}
             </div>
           </div>
-
-          <h3 className="text-sm font-semibold text-gray-900 mt-6">Before and after your changes</h3>
-          <p className="text-xs text-gray-500 mb-2">
-            The same periods as for Google: the {crm.window_days} days before the first reading that showed a change, and the {crm.window_days} days
-            from its confirmation. A description of the two periods, not the effect of the change.
-          </p>
-          {(crm.comparisons || []).length === 0 && <p className="text-sm text-gray-600">No confirmed change on your site yet.</p>}
-          <ul className="space-y-3">
-            {(crm.comparisons || []).map((c, i) => (
-              <li key={i} className="rounded-lg border border-gray-200 px-4 py-3 text-sm">
-                <p className="text-gray-900">
-                  <span className="font-semibold">{c.change.label.charAt(0).toUpperCase() + c.change.label.slice(1)}</span> changed on {pagePath(c.page)}
-                  <span className="text-gray-500"> · {readAndConfirmed(c.change.first_read_at, c.change.confirmed_at)}</span>
-                </p>
-                {c.before && c.after && (
-                  <p className="text-[11px] text-gray-500 mt-0.5">Before: {day(c.before.start)} – {day(c.before.end)} · After: {day(c.after.start)} – {day(c.after.end)}{c.after.end >= new Date().toISOString().slice(0, 10) ? " (in progress)" : ""}</p>
-                )}
-                <div className="rounded bg-gray-50 px-3 py-2 mt-2">
-                  {c.status === "period_not_complete" ? (
-                    <PeriodPending p={c} source="HubSpot" late="a day is counted once it is over" />
-                  ) : c.status === "too_old" ? (
-                    <p className="text-xs text-gray-500 italic">Older than the HubSpot history read (180 days).</p>
-                  ) : c.status === "ok" && c.before_figures && c.after_figures ? (
-                    <BeforeAfter b={c.before_figures} a={c.after_figures} />
-                  ) : <p className="text-xs text-gray-500 italic">No dates for this change.</p>}
-                </div>
-                {c.other_changes.length > 0 && (
-                  <p className="text-[11px] text-amber-700 mt-2">
-                    Also changed in these periods: {c.other_changes.map((o) => `${o.label}${o.page ? ` (${pagePath(o.page)})` : ""}, ${day(o.first_read_at)}`).join("; ")}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p className="text-[11px] text-gray-400 mt-3">Figures as HubSpot reports them; VectriOS estimates none.</p>
         </>
       )}
-    </section>
+    </div>
   )
 }

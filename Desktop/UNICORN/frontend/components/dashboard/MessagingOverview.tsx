@@ -190,14 +190,16 @@ const ROWS: { group: string; rows: Row[] }[] = [
 
 
 /** Column header / row label of one site: domain, "you", when it was read. */
-function SiteName({ s }: { s: Site }) {
+function SiteName({ s, commonDay }: { s: Site; commonDay?: string }) {
   return (
     <>
       <span className="text-sm font-semibold text-gray-900 break-all">{s.domain}</span>
       {s.you && <span className="ml-1.5 text-[10px] font-semibold text-white bg-indigo-600 rounded px-1.5 py-px align-middle">you</span>}
       <span className="block text-[11px] font-normal text-gray-500 mt-0.5">
         {s.findings
-          ? `Read ${fmtDate(s.read_at)}${s.current === false ? (s.reading ? " · earlier rules, reading again now" : " · earlier rules, updated tonight") : ""}`
+          ? (commonDay && s.current !== false && fmtDate(s.read_at) === commonDay
+              ? ""   // the date all sites share is said once, above the table
+              : `Read ${fmtDate(s.read_at)}${s.current === false ? (s.reading ? " · earlier rules, reading again now" : " · earlier rules, updated tonight") : ""}`)
           : notRead(s)}
       </span>
     </>
@@ -212,7 +214,7 @@ function SiteName({ s }: { s: Site }) {
  * Narrow screens: one block per line, the sites' answers under each other, the
  * customer's first - the same comparison without scrolling sideways.
  */
-export function SideBySide({ sites, print = false }: { sites: Site[]; print?: boolean }) {
+export function SideBySide({ sites, print = false, commonDay }: { sites: Site[]; print?: boolean; commonDay?: string }) {
   const table = (
     <table className="w-full table-fixed text-xs border-collapse">
       <colgroup>
@@ -224,7 +226,7 @@ export function SideBySide({ sites, print = false }: { sites: Site[]; print?: bo
           <th className="border-b border-gray-200" />
           {sites.map((s) => (
             <th key={s.domain} className={`text-left align-bottom px-2.5 py-2.5 border-b border-gray-200 ${s.you ? "bg-indigo-50/60" : ""}`}>
-              <SiteName s={s} />
+              <SiteName s={s} commonDay={commonDay} />
             </th>
           ))}
         </tr>
@@ -317,6 +319,9 @@ export default function MessagingOverview({ companyId, reloadKey = 0 }: { compan
   const you = sites.find((s) => s.you)
   const rivals = sites.filter((s) => !s.you)
   const rivalsRead = rivals.filter((s) => s.findings)
+  // The day every site was read, when they share one: said once instead of under each column.
+  const days = sites.filter((s) => s.findings && s.current !== false).map((s) => fmtDate(s.read_at))
+  const commonDay = days.length > 1 && days.length === sites.length && days.every((d) => d === days[0]) ? days[0] : undefined
 
   return (
     <section className="bg-white border border-gray-200 rounded-xl">
@@ -324,6 +329,7 @@ export default function MessagingOverview({ companyId, reloadKey = 0 }: { compan
         <h2 className="text-lg font-semibold text-gray-900">Your site and your competitors</h2>
         <p className="text-sm text-gray-600 mt-0.5">
           What each one says on its key pages, quoted from its latest reading. Every quote links to its page.
+          {commonDay && <> All read {commonDay}.</>}
         </p>
       </div>
 
@@ -358,20 +364,7 @@ export default function MessagingOverview({ companyId, reloadKey = 0 }: { compan
             )}
           </div>
 
-          <div className="border-t border-gray-200"><SideBySide sites={sites} /></div>
-          <p className="px-5 py-3 text-[11px] text-gray-500 border-t border-gray-100">
-            Quotes are copied from the page linked under them and checked to appear there. &ldquo;Not found&rdquo; means VectriOS
-            found no sentence that says it on the pages read. No score is computed.
-          </p>
-          <div className="border-t border-gray-200 px-5 py-4">
-            <h3 className="text-sm font-semibold text-gray-900">Changes on these lines</h3>
-            <p className="text-xs text-gray-500 mb-3">
-              Who it is for, what it says it is, the promise, customer count, ratings, prices, free offer and sales
-              contact, for your site and each competitor. Headline changes are listed under Messaging changes (your
-              site) and Competitors monitored.
-            </p>
-            <LineChanges changes={data.changes || []} />
-          </div>
+          <div className="border-t border-gray-200"><SideBySide sites={sites} commonDay={commonDay} /></div>
         </>
       )}
     </section>
