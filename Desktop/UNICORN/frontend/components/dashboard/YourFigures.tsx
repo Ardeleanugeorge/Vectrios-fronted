@@ -259,8 +259,10 @@ export default function YourFigures({ companyId }: { companyId: string | null })
             {g!.property_id ? <>GA4 property {g!.property_id}</> : <>No GA4 property chosen</>}
             {" · "}
             {g!.site_url ? <>Search Console {g!.site_url}</> : <>No Search Console site chosen</>}
-            {" · "}
-            <button onClick={() => setChoosing(true)} className="text-indigo-700 hover:underline">Change</button>
+            <span className="print:hidden">
+              {" · "}
+              <button onClick={() => setChoosing(true)} className="text-indigo-700 hover:underline">Change</button>
+            </span>
           </p>
           <div className="mt-2 grid gap-4 lg:grid-cols-2">
             {g!.property_id && (

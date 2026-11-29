@@ -188,14 +188,16 @@ export default function IntegrationsPanel() {
           </div>
         </div>
 
-        {/* What connecting HubSpot means, before anyone clicks Connect */}
+        {/* What connecting HubSpot means, before anyone clicks Connect; once connected, what it reads */}
         <details className="rounded-xl border border-gray-100 bg-white px-4 py-3 text-xs text-gray-600">
-          <summary className="cursor-pointer font-medium text-gray-700">Before you connect HubSpot</summary>
+          <summary className="cursor-pointer font-medium text-gray-700">
+            {integrations.hubspot.connected ? "What VectriOS reads from HubSpot" : "Before you connect HubSpot"}
+          </summary>
           <div className="mt-2 space-y-2">
-            <p>
+            {!integrations.hubspot.connected && <p>
               <span className="font-medium text-gray-800">HubSpot will say VectriOS is an unverified app.</span>{" "}
               It says this of every app not yet listed in the HubSpot App Marketplace; VectriOS is not listed yet.
-            </p>
+            </p>}
             <p>
               <span className="font-medium text-gray-800">What VectriOS reads:</span> each deal&apos;s name, amount, currency and dates;
               the first page of your site that the contacts on a deal saw; and the time and page of each form submission.
@@ -204,13 +206,13 @@ export default function IntegrationsPanel() {
               <span className="font-medium text-gray-800">What it never does:</span> write, change or delete anything in HubSpot; read
               contacts&apos; names or e-mail addresses; read what was typed into a form.
             </p>
-            <p>
+            {!integrations.hubspot.connected && <p>
               <span className="font-medium text-gray-800">Form submissions need one approval by your HubSpot admin.</span>{" "}
               When you connect, HubSpot may show &ldquo;This includes access to the Forms API&rdquo; with a lock. Follow HubSpot&apos;s link
               {" "}&ldquo;approve it on the Data permissions tab&rdquo;, set the optional permission to <span className="font-medium">All</span>
               {" "}(HubSpot has no read-only setting for forms; VectriOS only reads them), refresh the HubSpot page, tick the Forms line and
               click <span className="font-medium">Connect app</span>. Without it HubSpot connects and form submissions show &ldquo;—&rdquo;.
-            </p>
+            </p>}
             <p>
               <span className="font-medium text-gray-800">Disconnect</span> removes the access VectriOS keeps. To remove VectriOS from
               HubSpot as well, uninstall it under Connected apps in HubSpot.
@@ -221,7 +223,7 @@ export default function IntegrationsPanel() {
       </div>
 
       <p className="text-xs text-gray-400 mt-4">
-        VectriOS shows these figures as your tools report them and estimates none. All connected data is read-only.
+        All connected data is read-only.
       </p>
     </div>
   )

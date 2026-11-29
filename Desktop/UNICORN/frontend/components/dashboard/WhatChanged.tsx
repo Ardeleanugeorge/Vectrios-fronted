@@ -77,13 +77,15 @@ function BeforeAfterQuotes({ c }: { c: Change }) {
   )
 }
 
-function Card({ list, ev, g, h }: {
+function Card({ list, ev, g, h, print }: {
   list: Change[]; ev: GoogleEvidence | null
-  g: Map<string, GoogleComparison>; h: Map<string, HubSpotComparison>
+  g: Map<string, GoogleComparison>; h: Map<string, HubSpotComparison>; print?: boolean
 }) {
   const [c, ...earlier] = list
   return (
     <li className="rounded-xl border border-gray-200 px-4 py-4">
+      {/* printed: a change and its figures stay on one page; a long history may continue on the next */}
+      <div style={{ breakInside: "avoid" }}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p className="text-sm text-gray-900">
           <span className="font-semibold">{c.you ? "Your site" : c.site}</span>
@@ -99,14 +101,16 @@ function Card({ list, ev, g, h }: {
       </div>
       <BeforeAfterQuotes c={c} />
       {c.you && <Around g={g.get(key(c))} ev={ev} h={h.get(key(c))} />}
+      </div>
       {earlier.length > 0 && (
-        <details className="mt-3">
+        // the report has no click: earlier changes are printed open
+        <details className="mt-3" open={print}>
           <summary className="text-xs text-indigo-700 cursor-pointer">
             {earlier.length} earlier change{earlier.length > 1 ? "s" : ""} of this line
           </summary>
           <ul className="mt-2 space-y-3 border-l-2 border-gray-100 pl-3">
             {earlier.map((e) => (
-              <li key={key(e)}>
+              <li key={key(e)} style={{ breakInside: "avoid" }}>
                 <p className="text-xs text-gray-500">{cap(readAndConfirmed(e.first_read_at, e.confirmed_at))}</p>
                 <BeforeAfterQuotes c={e} />
                 {e.you && <Around g={g.get(key(e))} ev={ev} h={h.get(key(e))} />}
@@ -119,13 +123,46 @@ function Card({ list, ev, g, h }: {
   )
 }
 
+export type { Change }
+
+/** The changes, grouped by line, with the figures around yours. Shared by the dashboard and the report. */
+export function ChangeList({ changes, ev, crm, print = false, limit }: {
+  changes: Change[]; ev: GoogleEvidence | null; crm: HubSpotCrm | null; print?: boolean; limit?: number
+}) {
+  const googleReady = !!(ev?.google?.connected && !ev.google.needs)
+  const g = new Map<string, GoogleComparison>(googleReady ? (ev!.comparisons || []).map((c) => [key(c.change), c]) : [])
+  const hubReady = !!(crm?.hubspot?.connected && !crm.hubspot.needs && crm.status === "ok")
+  const h = new Map<string, HubSpotComparison>(hubReady ? (crm!.comparisons || []).map((c) => [key(c.change), c]) : [])
+  // successive changes of the same line on the same page of the same site: one card, newest first
+  const groups: Change[][] = []
+  const at = new Map<string, number>()
+  for (const c of changes) {
+    const k = `${c.site}|${c.field}|${pagePath(c.page)}`
+    if (!at.has(k)) { at.set(k, groups.length); groups.push([]) }
+    groups[at.get(k)!].push(c)
+  }
+  const [all, setAll] = useState(false)
+  const shown = all || !limit ? groups : groups.slice(0, limit)
+  if (!groups.length) return null
+  return (
+    <>
+      <ul className="space-y-3">
+        {shown.map((list) => <Card key={key(list[0]) + list[0].site} list={list} ev={googleReady ? ev : null} g={g} h={h} print={print} />)}
+      </ul>
+      {groups.length > shown.length && (
+        <button onClick={() => setAll(true)} className="mt-3 text-xs text-indigo-700 hover:underline print:hidden">
+          Show {groups.length - shown.length} more
+        </button>
+      )}
+    </>
+  )
+}
+
 export default function WhatChanged({ companyId }: { companyId: string | null }) {
   const [changes, setChanges] = useState<Change[] | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const [ev, setEv] = useState<GoogleEvidence | null>(null)
   const [crm, setCrm] = useState<HubSpotCrm | null>(null)
-  const [all, setAll] = useState(false)
-
   useEffect(() => {
     if (!companyId) return
     let cancelled = false
@@ -140,20 +177,6 @@ export default function WhatChanged({ companyId }: { companyId: string | null })
   }, [companyId])
 
   if (!companyId) return null
-  const googleReady = !!(ev?.google?.connected && !ev.google.needs)
-  const g = new Map<string, GoogleComparison>(googleReady ? (ev!.comparisons || []).map((c) => [key({ ...c.change, page: c.change.page }), c]) : [])
-  const hubReady = !!(crm?.hubspot?.connected && !crm.hubspot.needs && crm.status === "ok")
-  const h = new Map<string, HubSpotComparison>(hubReady ? (crm!.comparisons || []).map((c) => [key(c.change), c]) : [])
-
-  // successive changes of the same line on the same page of the same site: one card, newest first
-  const groups: Change[][] = []
-  const at = new Map<string, number>()
-  for (const c of changes || []) {
-    const k = `${c.site}|${c.field}|${pagePath(c.page)}`
-    if (!at.has(k)) { at.set(k, groups.length); groups.push([]) }
-    groups[at.get(k)!].push(c)
-  }
-  const shown = all ? groups : groups.slice(0, 8)
 
   return (
     <section id="what-changed" className="bg-white border border-gray-200 rounded-xl px-5 py-5 scroll-mt-4">
@@ -161,18 +184,11 @@ export default function WhatChanged({ companyId }: { companyId: string | null })
       <p className="text-sm text-gray-600 mt-0.5">Confirmed changes on your site and on your competitors&apos; sites, newest first.</p>
       {err && <p className="text-sm text-red-600 mt-3">Could not load the changes ({err}).</p>}
       {!err && !changes && <p className="text-sm text-gray-500 animate-pulse mt-3">Loading…</p>}
-      {changes && groups.length === 0 && (
+      {changes && changes.length === 0 && (
         <p className="text-sm text-gray-600 mt-3">No confirmed change yet on your site or your competitors&apos; sites.</p>
       )}
-      {groups.length > 0 && (
-        <ul className="space-y-3 mt-4">
-          {shown.map((list) => <Card key={key(list[0]) + list[0].site} list={list} ev={googleReady ? ev : null} g={g} h={h} />)}
-        </ul>
-      )}
-      {groups.length > shown.length && (
-        <button onClick={() => setAll(true)} className="mt-3 text-xs text-indigo-700 hover:underline">
-          Show {groups.length - shown.length} more
-        </button>
+      {changes && changes.length > 0 && (
+        <div className="mt-4"><ChangeList changes={changes} ev={ev} crm={crm} limit={8} /></div>
       )}
     </section>
   )

@@ -1,49 +1,23 @@
 "use client"
-// Competitive messaging report - laid out for A4 landscape, saved as PDF from
-// the browser. Built only from what the dashboard shows: what your site and
-// each competitor say on their key pages (quoted, with the page), the
-// observations where you differ, and the changes confirmed on two consecutive
-// nightly readings. No score: the experimental score left every customer
-// surface on 26 Nov 2026 until it passes validation.
+// Competitive messaging report - laid out for A4 landscape, saved as PDF from the browser.
+// Since 29 Nov 2026 it follows the dashboard, section for section, so the two never differ:
+// what changed (each change once, with your figures around yours), where you differ, side by
+// side, your figures for the last 28 days, and one note on how to read it. No score.
 import { useEffect, useState } from "react"
 import type { CSSProperties, ReactNode } from "react"
 import { apiFetch } from "@/lib/api"
-import { LineChanges, SideBySide, type Overview } from "@/components/dashboard/MessagingOverview"
-
-interface HeadlineChange { detected_at: string | null; before: string | null; after: string | null; label?: string }
-interface Competitor {
-  domain: string
-  label: string | null
-  readings: number
-  headline?: string | null
-  headline_changes?: HeadlineChange[]
-  headline_comparisons?: number
-  changes?: HeadlineChange[]
-  current?: { subhead?: string | null; main_cta?: string | null }
-}
-interface Incident {
-  id: string
-  url: string
-  change_type: string
-  changed_field_label?: string | null
-  before_value?: string | null
-  after_value?: string | null
-  created_at: string | null
-}
+import { SideBySide, type Overview } from "@/components/dashboard/MessagingOverview"
+import { ChangeList, type Change } from "@/components/dashboard/WhatChanged"
+import YourFigures, { type GoogleEvidence } from "@/components/dashboard/YourFigures"
+import HubSpotFigures, { type HubSpotCrm } from "@/components/dashboard/HubSpotFigures"
+import HowToRead from "@/components/dashboard/HowToRead"
+import { fmtDay } from "@/lib/dates"
 
 function fmtDate(iso: string | null | undefined): string {
-  if (!iso) return ""
-  const d = new Date(iso.length === 10 ? iso + "T00:00:00" : iso)
-  if (isNaN(d.getTime())) return ""
-  return d.toLocaleDateString("en-US", { day: "numeric", month: "short", year: "numeric" })
+  // the dashboard's format, with the year: a report is read later
+  const d = fmtDay(iso)
+  return d && !/\d{4}/.test(d) ? `${d}, ${new Date().getUTCFullYear()}` : d
 }
-function clip(s: string | null | undefined, n = 140): string {
-  const t = (s || "").trim()
-  if (t.length <= n) return t
-  return t.slice(0, Math.max(t.lastIndexOf(" ", n), n - 40)) + "…"
-}
-// Positive when the competitor is stronger than you, negative when weaker,
-// 0 when level, null when either reading is missing.
 const C = {
   ink: "#0f172a", sub: "#475569", faint: "#94a3b8", line: "#e2e8f0", card: "#f8fafc",
   brand: "#0891b2", brandDark: "#0e7490", brandSoft: "#ecfeff",
@@ -70,22 +44,14 @@ function Card({ children, className = "", style }: { children: ReactNode; classN
   )
 }
 
-function Quote({ kind, text }: { kind: "before" | "after"; text: string | null | undefined }) {
-  const after = kind === "after"
-  return (
-    <div className="rounded-lg p-3 text-sm" style={{ background: after ? C.brandSoft : C.card, border: `1px solid ${after ? "#a5f3fc" : C.line}` }}>
-      <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: after ? C.brandDark : C.faint }}>{after ? "After" : "Before"}</p>
-      <p className="italic" style={{ color: C.ink }}>&ldquo;{clip(text, 160)}&rdquo;</p>
-    </div>
-  )
-}
-
 export default function ReportPage() {
   const [state, setState] = useState<"loading" | "signin" | "error" | "ready">("loading")
   const [site, setSite] = useState<string | null>(null)
   const [overview, setOverview] = useState<Overview | null>(null)
-  const [competitors, setCompetitors] = useState<Competitor[]>([])
-  const [incidents, setIncidents] = useState<Incident[]>([])
+  const [changes, setChanges] = useState<Change[]>([])
+  const [ev, setEv] = useState<GoogleEvidence | null>(null)
+  const [crm, setCrm] = useState<HubSpotCrm | null>(null)
+  const [cid, setCid] = useState<string | null>(null)
   const [generated] = useState(() => new Date().toISOString())
 
   useEffect(() => {
@@ -107,16 +73,19 @@ export default function ReportPage() {
         }
         if (!cid) { if (!cancelled) setState("error"); return }
         const get = (path: string) => apiFetch(path).then((r) => (r.ok ? r.json() : null)).catch(() => null)
-        const [m, c, inc] = await Promise.all([
+        const [m, ch, e, h] = await Promise.all([
           get(`/messaging/${cid}`),
-          get(`/competitors/${cid}`),
-          get(`/page-incidents/${cid}`),
+          get(`/changes/${cid}`),
+          get(`/evidence/${cid}`),
+          get(`/crm-figures/${cid}`),
         ])
         if (cancelled) return
         if (!m || !Array.isArray(m.sites)) { setState("error"); return }
         setOverview(m)
-        setCompetitors(Array.isArray(c?.competitors) ? c.competitors : [])
-        setIncidents(Array.isArray(inc?.incidents) ? inc.incidents : [])
+        setChanges(Array.isArray(ch?.changes) ? ch.changes : [])
+        setEv(e)
+        setCrm(h)
+        setCid(cid)
         const siteName = name ? name.replace(/^https?:\/\//, "").replace(/\/$/, "") : null
         setSite(siteName)
         // The browser prints the title in the page header and offers it as the
@@ -129,6 +98,15 @@ export default function ReportPage() {
     })()
     return () => { cancelled = true }
   }, [])
+
+  // A PDF has no click: every folded list (earlier changes, the deals) is printed open.
+  useEffect(() => {
+    if (state !== "ready") return
+    const open = () => document.querySelectorAll("details").forEach((d) => { d.open = true })
+    const t = setTimeout(open, 2000)
+    window.addEventListener("beforeprint", open)
+    return () => { clearTimeout(t); window.removeEventListener("beforeprint", open) }
+  }, [state])
 
   if (state === "loading") return <main className="max-w-3xl mx-auto p-10 text-sm text-gray-500">Preparing the report&hellip;</main>
   if (state === "signin")
@@ -145,7 +123,12 @@ export default function ReportPage() {
     return <main className="max-w-3xl mx-auto p-10 text-sm text-gray-700">The report is ready after the first nightly reading of your site.</main>
   const rivals = overview.sites.filter((s) => !s.you)
   const readCount = rivals.filter((s) => s.findings).length
-  const compChanges = competitors.flatMap((c) => (c.changes || c.headline_changes || []).map((h) => ({ c, h })))
+  // competitors with no confirmed change in the readings so far: named once, under the changes
+  const quiet = rivals.filter((s) => !changes.some((c) => c.site === s.domain)).map((s) => s.domain)
+  const days = overview.sites.filter((s) => s.findings && s.current !== false).map((s) => fmtDay(s.read_at))
+  const commonDay = days.length > 1 && days.length === overview.sites.length && days.every((d) => d === days[0]) ? days[0] : undefined
+  const googleOn = !!(ev?.google?.connected && !ev.google.needs)
+  const hubOn = !!(crm?.hubspot?.connected && !crm.hubspot.needs)
 
   return (
     <main className="mx-auto bg-white" style={{ maxWidth: 1120, color: C.ink }}>
@@ -168,7 +151,18 @@ export default function ReportPage() {
       </header>
 
       <div className="px-8">
-        <Section n="01" title="Where you differ" keep lead="Where your site does something most of your competitors do not, or the reverse - counted from what each one says on the pages read.">
+        <Section n="01" title="What changed" lead="Confirmed changes on your site and on your competitors' sites, newest first.">
+          {changes.length ? (
+            <ChangeList changes={changes} ev={googleOn ? ev : null} crm={hubOn ? crm : null} print />
+          ) : (
+            <Card><p className="text-sm" style={{ color: C.sub }}>No confirmed change yet on your site or your competitors&apos; sites.</p></Card>
+          )}
+          {quiet.length > 0 && (
+            <p className="text-xs mt-3" style={{ color: C.sub }}>No confirmed change on {quiet.join(", ")} in the readings so far.</p>
+          )}
+        </Section>
+
+        <Section n="02" title="Where you differ" keep lead="Where your site does something most of your competitors do not, or the reverse - counted from what each one says on the pages read.">
           <Card>
             {overview.observations.length ? (
               <ul className="list-disc pl-5 space-y-1.5 text-sm">
@@ -184,74 +178,22 @@ export default function ReportPage() {
           </Card>
         </Section>
 
-        <Section n="02" title="Side by side" lead="What each site says on its key pages, quoted from its latest nightly reading, with the page it says it on.">
+        <Section n="03" title="Side by side" pageBreak
+          lead={`What each site says on its key pages, quoted from its latest reading, with the page it says it on.${commonDay ? ` All read ${commonDay}.` : ""}`}>
           <div className="rounded-xl border" style={{ borderColor: C.line }}>
-            <SideBySide sites={overview.sites} print />
+            <SideBySide sites={overview.sites} print commonDay={commonDay} />
           </div>
         </Section>
 
-        <Section n="03" title="What changed" lead="Every site is read every night. A change is reported once the new version is read on two consecutive nights.">
-          <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: C.sub }}>The compared lines</p>
-          <div className="mb-5"><LineChanges changes={overview.changes || []} /></div>
-          <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: C.sub }}>Your site</p>
-          {incidents.length ? (
-            <div className="space-y-3 mb-5">
-              {incidents.slice(0, 4).map((i) => (
-                <Card key={i.id}>
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider rounded px-2 py-0.5" style={{ background: C.brandSoft, color: C.brandDark }}>
-                      {(i.changed_field_label || "page")} changed
-                    </span>
-                    <span className="text-xs" style={{ color: C.faint }}>{fmtDate(i.created_at)} &middot; {i.url.replace(/^https?:\/\//, "")}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Quote kind="before" text={i.before_value} />
-                    <Quote kind="after" text={i.after_value} />
-                  </div>
-                </Card>
-              ))}
-            </div>
-          ) : (
-            <Card className="mb-5"><p className="text-sm" style={{ color: C.sub }}>No change on your monitored pages in this period.</p></Card>
-          )}
-          <p className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: C.sub }}>Your competitors</p>
-          {compChanges.length ? (
-            <div className="space-y-3 mb-3">
-              {compChanges.map(({ c, h }, k) => (
-                <Card key={k}>
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider rounded px-2 py-0.5" style={{ background: C.warnSoft, color: C.warn }}>{(h.label || "headline")} changed</span>
-                    <span className="text-xs" style={{ color: C.faint }}>{fmtDate(h.detected_at)} &middot; {c.domain}</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <Quote kind="before" text={h.before} />
-                    <Quote kind="after" text={h.after} />
-                  </div>
-                </Card>
-              ))}
-            </div>
-          ) : null}
-          <div className="grid grid-cols-2 gap-3">
-            {competitors.filter((c) => !(c.changes || c.headline_changes || []).length).map((c) => (
-              <Card key={c.domain} style={{ background: C.card }}>
-                <p className="text-sm font-bold">{c.domain}</p>
-                {c.headline ? <p className="text-xs italic mt-1" style={{ color: C.ink }}>&ldquo;{clip(c.headline, 110)}&rdquo;</p> : null}
-                {c.current?.main_cta ? <p className="text-[11px] mt-1" style={{ color: C.sub }}>Main button: &ldquo;{clip(c.current.main_cta, 60)}&rdquo;</p> : null}
-                <p className="text-[11px] mt-1.5" style={{ color: C.faint }}>
-                  {(c.headline_comparisons || 0) > 0
-                    ? `Headline unchanged across ${c.headline_comparisons} nightly comparison${c.headline_comparisons === 1 ? "" : "s"}`
-                    : "No comparable pair of readings yet"}
-                </p>
-              </Card>
-            ))}
-          </div>
-        </Section>
+        {(googleOn || hubOn) && cid && (
+          <Section n="04" title="Your figures" lead="The last 28 days on your monitored pages." pageBreak>
+            {googleOn && <YourFigures companyId={cid} />}
+            {hubOn && <HubSpotFigures companyId={cid} />}
+          </Section>
+        )}
 
-        <footer className="mt-6 pt-3 pb-6 text-[10px]" style={{ borderTop: `1px solid ${C.line}`, color: C.faint }}>
-          Every quote is copied from the page named under it and was checked to appear there. &ldquo;Not found&rdquo; means no
-          sentence on the pages read says it, not that the site never does. Changes are reported once two consecutive nightly
-          readings confirm them. No score is computed. vectrios.com
-        </footer>
+        <HowToRead className="mb-4" />
+        <footer className="pt-2 pb-6 text-[10px]" style={{ color: C.faint }}>vectrios.com</footer>
       </div>
     </main>
   )
