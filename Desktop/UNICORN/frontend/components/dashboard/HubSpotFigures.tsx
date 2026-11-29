@@ -190,7 +190,7 @@ export default function HubSpotFigures({ companyId }: { companyId: string | null
                 <p>{crm.deals_with_tracked_page} of {crm.site.deals_created.length} deals created in these days have a contact whose first page HubSpot recorded.</p>
               )}
               {crm.forms_status === "no_permission" && (
-                <p>“—” for form submissions: HubSpot refused to show forms to this connection. Disconnect and connect HubSpot again, and approve access to forms.</p>
+                <p>“—” for form submissions: HubSpot refused to show forms to this connection. In HubSpot, Connected apps → VectriOS → Data permissions: set the optional permission to All; then Disconnect and Connect HubSpot here and tick “This includes access to the Forms API”.</p>
               )}
               {crm.forms_status === "unavailable" && (
                 <p>“—” for form submissions: HubSpot did not answer for forms; tried again on the next load.</p>
