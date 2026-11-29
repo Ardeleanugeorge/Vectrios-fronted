@@ -206,10 +206,10 @@ export default function IntegrationsPanel() {
             </p>
             <p>
               <span className="font-medium text-gray-800">Form submissions need one approval by your HubSpot admin.</span>{" "}
-              In HubSpot: Connected apps → VectriOS → Data permissions → set the optional permission to <span className="font-medium">All</span>
-              {" "}(HubSpot has no read-only setting for forms; VectriOS only reads them). Then connect here and tick
-              {" "}<span className="font-medium">&ldquo;This includes access to the Forms API&rdquo;</span>. Without it HubSpot connects and form
-              submissions show &ldquo;—&rdquo;.
+              When you connect, HubSpot may show &ldquo;This includes access to the Forms API&rdquo; with a lock. Follow HubSpot&apos;s link
+              {" "}&ldquo;approve it on the Data permissions tab&rdquo;, set the optional permission to <span className="font-medium">All</span>
+              {" "}(HubSpot has no read-only setting for forms; VectriOS only reads them), refresh the HubSpot page, tick the Forms line and
+              click <span className="font-medium">Connect app</span>. Without it HubSpot connects and form submissions show &ldquo;—&rdquo;.
             </p>
             <p>
               <span className="font-medium text-gray-800">Disconnect</span> removes the access VectriOS keeps. To remove VectriOS from
