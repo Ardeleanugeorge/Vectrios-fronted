@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation"
 import Link from "next/link"
 import DashboardHeader from "@/components/DashboardHeader"
 import IntegrationsPanel from "@/components/dashboard/IntegrationsPanel"
+import EmailsPanel from "@/components/dashboard/EmailsPanel"
 import SiteFooter from "@/components/SiteFooter"
 import SnapshotLayer from "@/components/dashboard/SnapshotLayer"
 import MonitoringLayer from "@/components/dashboard/MonitoringLayer"
@@ -969,6 +970,7 @@ export default function DashboardPage() {
             <p className="text-xs font-semibold text-gray-400 uppercase tracking-widest">System</p>
           </div>
           <IntegrationsPanel />
+          {isMonitoringActive && companyId && <EmailsPanel companyId={companyId} />}
         </div>
       </main>
       <SiteFooter />
