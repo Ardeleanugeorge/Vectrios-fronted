@@ -783,3 +783,180 @@
 .footer a:hover {
   color: var(--ink);
 }
+
+/* ── shared by the Pricing and Methodology pages (7 Dec 2026) ── */
+
+button.navCta {
+  background: transparent;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.navLinks a[aria-current="page"] {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--indigo);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.4em;
+}
+
+.linkButton:disabled {
+  background: var(--struck);
+  cursor: not-allowed;
+}
+
+.inlineLink {
+  color: var(--indigo);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.inlineLink:hover {
+  color: var(--indigo-deep);
+}
+
+.pageHero {
+  padding-top: 3rem;
+  padding-bottom: 3.5rem;
+}
+
+.h1Page {
+  font-size: clamp(2.25rem, 4.6vw, 3.5rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-weight: 650;
+  margin: 0;
+  max-width: 20ch;
+  text-wrap: balance;
+}
+
+.pageLede {
+  font-size: 1.1875rem;
+  color: var(--graphite);
+  margin: 1.5rem 0 0;
+  max-width: 40rem;
+}
+
+.h3 {
+  font-size: 1.125rem;
+  font-weight: 650;
+  margin: 0 0 1rem;
+}
+
+.notice {
+  display: inline-block;
+  margin: 0 0 1.75rem;
+  padding: 0.6rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--rule);
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+
+/* monthly or annual: two choices, one selected */
+.billing {
+  display: inline-flex;
+  padding: 0.25rem;
+  margin-bottom: 1.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--sheet);
+}
+
+.billing button {
+  font: inherit;
+  font-size: 0.9375rem;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.45rem 1rem;
+  background: transparent;
+  color: var(--graphite);
+  cursor: pointer;
+}
+
+.billing button span {
+  color: var(--indigo);
+  font-weight: 600;
+  margin-left: 0.25rem;
+}
+
+.billing button[aria-checked="true"] {
+  background: var(--ink);
+  color: var(--sheet);
+}
+
+.billing button[aria-checked="true"] span {
+  color: var(--marker);
+}
+
+.billing button:focus-visible {
+  outline: 3px solid rgba(67, 56, 202, 0.45);
+  outline-offset: 2px;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  background: rgba(252, 252, 253, 0.95);
+  color: var(--ink);
+}
+
+.overlay p {
+  margin: 0;
+}
+
+.overlayDetail {
+  margin-top: 0.5rem !important;
+  color: var(--graphite);
+  font-size: 0.9375rem;
+}
+
+/* methodology: a heading beside its text */
+.doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+@media (min-width: 60rem) {
+  .doc {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 4.5rem;
+  }
+}
+
+.docBody {
+  color: var(--graphite);
+  max-width: 40rem;
+}
+
+.docBody p {
+  margin: 0 0 1rem;
+}
+
+.docBody p:last-child {
+  margin-bottom: 0;
+}
+
+/* text quoted from a website: the serif, as everywhere else on these pages */
+.quote {
+  font-family: var(--serif);
+  font-size: 1.08em;
+  color: var(--ink);
+  quotes: "\201C" "\201D";
+}
+
+.docNote {
+  margin: 2.5rem 0 0;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--rule);
+  max-width: 46rem;
+  font-size: 1.125rem;
+  color: var(--ink);
+}

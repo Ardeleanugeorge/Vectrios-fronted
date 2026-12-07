@@ -7,9 +7,25 @@ import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { PLANS, type Plan } from "@/config/plans"
 import { readScanResultsRefined } from "@/lib/scanResultsRefine"
-import Header from "@/components/Header"
-import SiteFooter from "@/components/SiteFooter"
-import { CATEGORY, HEADLINE, SUBHEADLINE } from "@/config/messaging"
+import { PublicFooter, PublicNav } from "@/components/landing/PublicChrome"
+import s from "@/components/landing/landing.module.css"
+import "@fontsource-variable/schibsted-grotesk"
+import "@fontsource-variable/newsreader"
+import { money, annualTotal, annualSaving, annualSavingPercent } from "@/config/plans"
+
+// The Pricing page (7 Dec 2026): the landing page's style. One plan, billed monthly or annually;
+// every price is worked out from config/plans.ts. The activation and checkout logic above the view
+// is unchanged.
+
+const FAQ_STATIC: { q: string; a: string }[] = [
+  { q: "Do I need HubSpot or Google Analytics?", a: "No. Monitoring works from public websites alone. Connecting Search Console, GA4 or HubSpot adds their own figures next to the readings, read-only." },
+  { q: "What do I need to set up?", a: "Scan your domain, confirm your email, add up to 5 competitor websites and start the trial. No call and no code on your site." },
+  { q: "What counts as a change?", a: "A new homepage headline, or a new line on who it is for, proof, prices or free offer, on your site or a competitor's, seen again on the next nightly reading. If a night's reading fails, the next one that succeeds decides. A version that shows for one night and goes back, such as an A/B test, is not reported." },
+  { q: "Who gets the emails?", a: "The account's email address: one the night a change is confirmed, and a brief every Monday. Each can be turned off in the dashboard, or from the link in any email." },
+  { q: "Is there a score?", a: "No. VectriOS shows what each site says, quoted with the page it says it on, and what changed. An experimental messaging score was withdrawn on 26 November 2026; the Methodology page explains why." },
+  { q: "Does VectriOS estimate revenue?", a: "No. VectriOS does not turn what a page says into revenue or conversion figures." },
+  { q: "Is this a content audit or SEO tool?", a: "Neither. VectriOS reads what your pages and your competitors' pages say, and when it changes. It does not grade writing, design or SEO." },
+]
 
 export default function PricingPage() {
   const router = useRouter()
@@ -36,38 +52,6 @@ export default function PricingPage() {
     const params = new URLSearchParams(window.location.search)
     return params.get("return_to") === "pricing" && !!params.get("resume")
   })
-
-  // Scan impact banner
-  const [scanMonthlyLoss, setScanMonthlyLoss] = useState<{ low: number; high: number } | null>(null)
-  const formatCurrency = (val: number) => {
-    if (val >= 1000000) return `$${(val / 1000000).toFixed(1)}M`
-    if (val >= 1000) return `$${(val / 1000).toFixed(0)}K`
-    return `$${val.toFixed(0)}`
-  }
-  useEffect(() => {
-    try {
-      const tokenInQuery = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("token") : null
-      const storageRaw = sessionStorage.getItem("scan_data") || localStorage.getItem("scan_data")
-      const storageToken = (() => {
-        try {
-          if (!storageRaw) return null
-          const p = JSON.parse(storageRaw as string) as { scan_token?: string }
-          return p?.scan_token || null
-        } catch { return null }
-      })()
-      const scanToken = tokenInQuery || storageToken
-      if (!scanToken) return
-      apiFetch(`/scan/${scanToken}`)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          const fi = d?.financial_impact
-          if (fi && typeof fi.monthly_loss_low === "number" && typeof fi.monthly_loss_high === "number") {
-            setScanMonthlyLoss({ low: fi.monthly_loss_low, high: fi.monthly_loss_high })
-          }
-        })
-        .catch(() => {})
-    } catch {}
-  }, [])
 
   const canSendContact = useMemo(() => {
     return (
@@ -538,192 +522,99 @@ export default function PricingPage() {
     setPreparingAutoResume(false)
   }, [resumeTriggered])
 
+  const plan = plans[0]
+  const isActivePlan = activePlanFromQuery === plan.name.toLowerCase()
+  const annual = billingCycle === "annual"
+  const faq = [
+    {
+      q: "What happens after the 14-day trial?",
+      a: `The plan continues at the billing you chose: ${money(plan.priceMonthly)} a month, or ${money(annualTotal(plan))} a year (${money(plan.priceAnnual)} a month). Cancel before the 14 days end and nothing is charged.`,
+    },
+    ...FAQ_STATIC,
+  ]
+
   return (
-    <div className="page-root">
-      <Header />
-
-      <main className="max-w-6xl mx-auto px-6 py-12">
-        {scanMonthlyLoss && (
-          <div className="mb-6 p-4 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-800 text-sm text-center font-medium">
-            ✓ Baseline successfully established. Your 14-day monitoring configuration is ready.
-            <span className="font-bold text-indigo-700">
-            </span>
-          </div>
-        )}
-        {showActivatedBanner && (
-          <div className="mb-6 p-4 rounded-lg bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-sm">
-            Plan activated successfully.
-          </div>
-        )}
-        {isProcessing && (
-          <div className="mb-6 p-4 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 text-sm">
-            Activating <span className="font-semibold">{selectedPlanName}</span>...
-          </div>
-        )}
-
-        <div className="text-center mb-10">
-          <p className="text-[10px] uppercase tracking-widest text-gray-500 font-medium mb-3">{CATEGORY}</p>
-          <h1 className="text-4xl font-bold mb-3">{HEADLINE}</h1>
-          <p className="text-gray-600 max-w-2xl mx-auto">
-            {SUBHEADLINE}
+    <div className={s.page}>
+      <PublicNav />
+      <main>
+        <section className={`${s.wrap} ${s.pageHero}`}>
+          {showActivatedBanner && <p className={s.notice} role="status">Plan activated.</p>}
+          {isProcessing && (
+            <p className={s.notice} role="status">Starting {selectedPlanName || plan.name}&hellip;</p>
+          )}
+          <p className={s.category}>Pricing</p>
+          <h1 className={s.h1Page}>One plan for B2B SaaS teams.</h1>
+          <p className={s.pageLede}>
+            Your site and up to five competitors, read every night, with everything VectriOS does. Start with a 14-day free trial.
           </p>
-          <p className="text-gray-900 font-medium max-w-2xl mx-auto mt-3">
-            ${PLANS[0].priceMonthly}/month · 14-day free trial
-          </p>
-        </div>
+        </section>
 
-
-
-        <div className="max-w-2xl mx-auto mb-12">
-          <div className="p-7 bg-gradient-to-br from-cyan-950/40 to-[#111827] rounded-2xl border border-blue-200 text-center">
-            <p className="text-white font-semibold mb-2 text-lg">
-              Activate nightly monitoring
-            </p>
-            <h2 className="text-2xl font-bold mb-2">14-day trial — full Scale access</h2>
-            <p className="text-slate-200 text-sm mb-6">
-              The trial includes everything in the plan: nightly readings of your site and up to 5 competitors, side by side, and change reports.
-            </p>
-            <button
-              onClick={handleTrial}
-              disabled={isProcessing}
-              className={`px-10 py-3 font-semibold rounded-lg transition ${
-                isProcessing ? "bg-gray-700 text-gray-600 cursor-not-allowed" : "bg-indigo-600 hover:bg-indigo-500 text-black"
-              }`}
-            >
-              Start 14-day free trial
-            </button>
-            <p className="text-xs text-slate-200 mt-3 font-medium">No charge today · cancel anytime before day 14</p>
-          </div>
-        </div>
-
-        <div className="flex justify-center mb-8">
-          <div className="inline-flex items-center gap-4 p-1 bg-gray-50 rounded-lg border border-gray-200">
-            <button
-              onClick={() => setBillingCycle("monthly")}
-              className={`px-6 py-2 rounded-md transition ${billingCycle === "monthly" ? "bg-indigo-600 text-black font-medium" : "text-gray-600 hover:text-gray-900"}`}
-            >
-              Monthly
-            </button>
-            <button
-              onClick={() => setBillingCycle("annual")}
-              className={`px-6 py-2 rounded-md transition ${billingCycle === "annual" ? "bg-indigo-600 text-black font-medium" : "text-gray-600 hover:text-gray-900"}`}
-            >
-              Annual <span className="text-[10px] ml-1 opacity-70">Save 20%</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="max-w-lg mx-auto mb-14">
-          {plans.map((plan) => {
-            const isActivePlan = activePlanFromQuery === plan.name.toLowerCase()
-            return (
-              <div
-                key={plan.name}
-                className={`relative p-8 bg-gray-50 rounded-2xl border flex flex-col transition ${
-                  isActivePlan
-                    ? "border-emerald-500/80 shadow-[0_0_24px_-4px_rgba(16,185,129,0.35)]"
-                    : "border-indigo-600/80 shadow-[0_0_32px_-4px_rgba(34,211,238,0.3)]"
-                }`}
-              >
-                {isActivePlan && (
-                  <span className="absolute -top-3 right-4 bg-emerald-500 text-black text-[10px] sm:text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wide">
-                    Active
-                  </span>
-                )}
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 bg-indigo-600 text-black text-[10px] sm:text-[11px] font-bold px-3 py-1 rounded-full uppercase tracking-wide text-center leading-tight">
-                  Everything included
-                </span>
-                <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-600/80 mb-1">
-                  {plan.name}
-                </p>
-                <h3 className="text-xl font-bold mb-4 leading-snug">{plan.headline}</h3>
-                <div className="mb-6">
-                  <span className="text-5xl font-bold">
-                    ${billingCycle === "annual" ? plan.priceAnnual : plan.priceMonthly}
-                  </span>
-                  <span className="text-gray-600">/month</span>
-                  
-                  {billingCycle === "annual" ? (
-                    <p className="text-xs text-gray-600 mt-1">
-                      Billed annually (${plan.priceAnnual * 12}/year) — save ${(plan.priceMonthly - plan.priceAnnual) * 12}/year
-                    </p>
-                  ) : (
-                    <p className="text-xs text-gray-600 mt-1">Switch to annual and save ${(plan.priceMonthly - plan.priceAnnual) * 12}/year</p>
-                  )}
-                </div>
-                <ul className="space-y-2 mb-7 text-sm text-gray-700 flex-1">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex gap-2">
-                      <span className="text-blue-600 shrink-0" aria-hidden>✓</span>
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  onClick={() => handleSelectPlan(plan.name)}
-                  disabled={isProcessing || isActivePlan}
-                  className={`w-full py-3 font-semibold rounded-lg transition text-base ${
-                    isProcessing
-                      ? "bg-gray-700 text-gray-600 cursor-not-allowed"
-                      : isActivePlan
-                        ? "bg-emerald-600 text-gray-900 cursor-default"
-                        : "bg-indigo-600 hover:bg-indigo-500 text-black shadow-lg shadow-cyan-500/20"
-                  }`}
-                >
-                  {isActivePlan ? "Activated" : "Start 14-day free trial"}
+        <section className={`${s.wrap} ${s.section} ${s.ruled}`}>
+          <div className={s.priceGrid}>
+            <div>
+              <div className={s.billing} role="radiogroup" aria-label="Billing">
+                <button type="button" role="radio" aria-checked={!annual} onClick={() => setBillingCycle("monthly")}>
+                  Monthly
+                </button>
+                <button type="button" role="radio" aria-checked={annual} onClick={() => setBillingCycle("annual")}>
+                  Annual <span>save {annualSavingPercent(plan)}%</span>
                 </button>
               </div>
-            )
-          })}
-        </div>
-
-                <div id="faq" className="border-t border-gray-200 pt-12 mt-4">
-          <div className="text-center mb-8 max-w-xl mx-auto">
-            <h2 className="text-2xl font-bold mb-2">Common questions</h2>
-            <p className="text-gray-600 text-sm">Everything you need to know before starting.</p>
-          </div>
-          <div className="max-w-2xl mx-auto space-y-3">
-            {[
-              { q: "What happens after the 14-day trial?", a: "After 14 days, your plan continues at $299/month. You can cancel anytime before the trial ends — no charge." },
-              { q: "Do I need HubSpot or Google Analytics?", a: "No. Monitoring works from your public website alone. Connecting Search Console, GA4 or HubSpot adds search, visitor and pipeline context next to the readings." },
-              { q: "What do I need to set up?", a: "Scan your domain, confirm your email, add up to 5 competitor websites and start the trial. No call and no code on your site." },
-              { q: "What counts as a change?", a: "A new homepage headline, or a new line on who it is for, proof, prices or free offer, on your site or a competitor's, seen on two nightly readings in a row. A version that shows for one night and goes back, such as an A/B test, is not reported." },
-              { q: "Is there a score?", a: "No. VectriOS shows what each site says, quoted with the page it says it on, and what changed. An experimental messaging score is being validated; it is not shown until it passes. The methodology page explains why." },
-              { q: "Does VectriOS estimate revenue?", a: "No. VectriOS does not turn what a page says into revenue or conversion figures." },
-              { q: "Is this a content audit or SEO tool?", a: "Neither. VectriOS reads what your pages say and how consistently they say it. It does not grade writing quality, design or SEO." },
-            ].map(({ q, a }) => (
-              <details key={q} className="group rounded-xl border border-gray-200 bg-gray-50 p-5 cursor-pointer">
-                <summary className="flex items-center justify-between font-medium text-gray-900 list-none">
-                  {q}
-                  <span className="ml-4 text-indigo-700">&#8964;</span>
-                </summary>
-                <p className="mt-3 text-sm text-gray-600 leading-relaxed">{a}</p>
-              </details>
-            ))}
-          </div>
-          <div className="text-center mt-8">
-            <p className="text-sm text-gray-500">Still have questions? <a href="mailto:support@vectrios.com" className="text-indigo-700 hover:underline">Email us</a></p>
-          </div>
-        </div>
-      </main>
-      <SiteFooter />
-      {(isRouteTransitioning || (preparingAutoResume && !resumeTriggered)) && (
-        <div className="fixed inset-0 z-[80] bg-white/95 backdrop-blur-sm flex items-center justify-center">
-          <div className="text-center">
-            <svg className="animate-spin w-8 h-8 text-indigo-600 mx-auto mb-3" viewBox="0 0 24 24" fill="none">
-              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-            </svg>
-            <p className="text-sm text-gray-900">ContinuingΓÇª</p>
-            {(selectedPlanName || pendingActivationLabel) && (
-              <p className="text-xs text-blue-700 mt-2">
-                Activating {selectedPlanName || pendingActivationLabel}...
+              <p className={s.price}>
+                {money(annual ? plan.priceAnnual : plan.priceMonthly)}<small>a month</small>
               </p>
-            )}
+              <p className={s.priceNote}>
+                {annual
+                  ? <>Billed annually: {money(annualTotal(plan))} a year, {money(annualSaving(plan))} less than monthly.</>
+                  : <>Billed monthly. Annual billing is {money(plan.priceAnnual)} a month, {money(annualSaving(plan))} a year less.</>}
+              </p>
+              <button
+                type="button"
+                onClick={() => handleSelectPlan(plan.name)}
+                disabled={isProcessing || isActivePlan}
+                className={s.linkButton}
+              >
+                {isActivePlan ? "Activated" : isProcessing ? "Starting\u2026" : "Start 14-day free trial"}
+              </button>
+              <p className={s.fine}>
+                No charge today. Your card is charged when the 14 days end, unless you cancel before.
+              </p>
+            </div>
+            <div>
+              <h2 className={s.h3}>Everything is included</h2>
+              <ul className={s.includes}>
+                {plan.features.map((f) => <li key={f}>{f}</li>)}
+              </ul>
+            </div>
           </div>
+        </section>
+
+        <section className={`${s.wrap} ${s.section} ${s.ruled}`} id="faq">
+          <div className={s.sectionHead}>
+            <h2 className={s.h2}>Questions before you start</h2>
+            <p className={s.sectionLede}>
+              Anything else: <a href="mailto:support@vectrios.com" className={s.inlineLink}>support@vectrios.com</a>.
+            </p>
+          </div>
+          <dl className={s.lines}>
+            {faq.map(({ q, a }) => (
+              <div key={q} className={s.line}>
+                <dt>{q}</dt>
+                <dd>{a}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      </main>
+      <PublicFooter />
+      {(isRouteTransitioning || (preparingAutoResume && !resumeTriggered)) && (
+        <div className={s.overlay} role="status" aria-live="polite">
+          <p>Continuing&hellip;</p>
+          {(selectedPlanName || pendingActivationLabel) && (
+            <p className={s.overlayDetail}>Starting {selectedPlanName || pendingActivationLabel}&hellip;</p>
+          )}
         </div>
       )}
     </div>
   )
 }
-

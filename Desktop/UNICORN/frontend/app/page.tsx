@@ -6,18 +6,16 @@ import { buildScanPrefillPayload, persistScanDataForPrefill } from '@/lib/scanPr
 
 import { useEffect, useState, useRef } from "react"
 import { useRouter } from "next/navigation"
-import Link from "next/link"
-import Header from "@/components/Header"
 import ChangeSpecimen from "@/components/landing/ChangeSpecimen"
+import { PublicFooter, PublicNav } from "@/components/landing/PublicChrome"
 import s from "@/components/landing/landing.module.css"
 import "@fontsource-variable/schibsted-grotesk"
 import "@fontsource-variable/newsreader"
 import { AUDIENCE, CATEGORY, HEADLINE, SUBHEADLINE } from "@/config/messaging"
 // Prices come from the one place the Pricing and Upgrade pages read them, so the pages cannot disagree.
-import { PLANS } from "@/config/plans"
+import { PLANS, annualTotal, money } from "@/config/plans"
 
 const PLAN = PLANS[0]
-const money = (n: number) => `$${n.toLocaleString("en-US")}`
 
 type CookieConsent = {
   necessary: true
@@ -40,7 +38,6 @@ function defaultCookieConsent(): CookieConsent {
 }
 
 export default function Home() {
-  const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [scanUrl, setScanUrl] = useState("")
   const [scanning, setScanning] = useState(false)
   const scanInFlightRef = useRef(false)
@@ -66,8 +63,8 @@ export default function Home() {
   const [cookieConsent, setCookieConsent] = useState<CookieConsent>(defaultCookieConsent())
 
   useEffect(() => {
-    const token = sessionStorage.getItem("auth_token") || localStorage.getItem("auth_token")
-    setIsLoggedIn(!!token)
+    // Arrived from "Scan your site" on another page (/#scan): bring the reader to the form
+    if (window.location.hash === "#scan") window.setTimeout(() => goToScan(), 300)
 
     // Pre-fill URL from query param (e.g. "Run Full Diagnostic ?" from dashboard)
     try {
@@ -223,21 +220,7 @@ export default function Home() {
 
   return (
     <div className={s.page}>
-      {isLoggedIn ? <Header /> : (
-        <header className={s.wrap}>
-          <nav className={s.nav} aria-label="Main">
-            <Link href="/" className={s.logo}>Vectri<span>OS</span></Link>
-            <div className={s.navLinks}>
-              <Link href="/pricing" className={s.navHide}>Pricing</Link>
-              <Link href="/methodology" className={s.navHide}>Methodology</Link>
-              <Link href="/login">Log in</Link>
-              <button type="button" onClick={goToScan} className={`${s.navCta} ${s.navHide}`} style={{ background: "transparent", font: "inherit", cursor: "pointer" }}>
-                Scan your site
-              </button>
-            </div>
-          </nav>
-        </header>
-      )}
+      <PublicNav onScan={goToScan} />
       <main>
 
       {/* -- hero: what VectriOS does, the scan, and one reading played out -- */}
@@ -402,17 +385,13 @@ export default function Home() {
             <h2 className={s.h2}>One plan for B2B SaaS teams</h2>
             <p className={s.price} style={{ marginTop: "1.5rem" }}>{money(PLAN.priceMonthly)}<small>a month</small></p>
             <p className={s.priceNote}>
-              Or {money(PLAN.priceAnnual)} a month billed annually ({money(PLAN.priceAnnual * 12)} a year).
+              Or {money(PLAN.priceAnnual)} a month billed annually ({money(annualTotal(PLAN))} a year).
               <br />14-day free trial, cancel anytime.
             </p>
             <button type="button" onClick={goToScan} className={s.linkButton}>Start with a free scan</button>
           </div>
           <ul className={s.includes}>
-            <li>Your site read every night: homepage and up to 4 key pages</li>
-            <li>Up to 5 competitors read every night with the same method</li>
-            <li>Changes to the headline, who it is for, proof, prices or free offer, confirmed on two readings, for your site and each competitor</li>
-            <li>Your site and each competitor side by side, each line quoted with its page</li>
-            <li>An email the night a change is confirmed, and a weekly brief</li>
+            {PLAN.features.map((f) => <li key={f}>{f}</li>)}
           </ul>
         </div>
       </section>
@@ -427,16 +406,7 @@ export default function Home() {
         <button type="button" onClick={goToScan} className={s.linkButton}>Scan your site free</button>
       </section>
 
-      <footer className={`${s.wrap} ${s.footer} ${s.ruled}`}>
-        <span>&copy; 2026 VectriOS. {CATEGORY}.</span>
-        <nav aria-label="Footer">
-          <Link href="/pricing">Pricing</Link>
-          <Link href="/methodology">Methodology</Link>
-          <Link href="/security">Security</Link>
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/data-retention">Data retention</Link>
-        </nav>
-      </footer>
+      <PublicFooter />
 
       {showCookieBanner && (
         <div className="fixed inset-x-0 bottom-0 z-[70] px-3 sm:px-6 pb-3 sm:pb-5">

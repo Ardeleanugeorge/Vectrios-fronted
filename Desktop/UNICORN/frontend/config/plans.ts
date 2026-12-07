@@ -31,15 +31,17 @@ export const PLANS: Plan[] = [
     headline: "Your site and up to 5 competitors, read every night.",
     ctaLabel: "Start 14-day free trial",
     priceMonthly: 299,
-    priceAnnual: 239, // per month when billed annually (~$2,868/year, save $720)
+    priceAnnual: 239, // per month when billed annually: $2,868 a year. Backend: services/plan_service.py, and checkout refuses a Stripe price that differs
     maxUsers: 20,
+    // One list for every page that says what the plan includes: home, Pricing, Upgrade, Account.
     features: [
-      "Your site read every night: homepage + up to 4 key pages",
-      "Up to 5 competitors read every night, same method",
-      "Change reports on headline, audience, proof and pricing, confirmed on 2 readings",
-      "Your site and each competitor side by side: headline, who it is for, proof, pricing, quoted with the page",
+      "Your site read every night: homepage and up to 4 key pages",
+      "Up to 5 competitors read every night with the same method",
+      "Changes to the headline, who it is for, proof, prices or free offer, confirmed on two readings, for your site and each competitor",
+      "Your site and each competitor side by side, each line quoted with its page",
+      "An email the night a change is confirmed, and a weekly brief",
       "A report to save as PDF",
-      "Google Search Console, GA4 and HubSpot connections",
+      "Google Search Console, GA4 and HubSpot connections, read-only",
     ],
     featureFlags: {
       signals: true,
@@ -51,3 +53,9 @@ export const PLANS: Plan[] = [
     }
   }
 ]
+
+/** Every price a page shows is worked out here from the plan, never typed into a page. */
+export const money = (n: number) => `$${n.toLocaleString("en-US")}`
+export const annualTotal = (p: Plan) => p.priceAnnual * 12
+export const annualSaving = (p: Plan) => (p.priceMonthly - p.priceAnnual) * 12
+export const annualSavingPercent = (p: Plan) => Math.round((1 - p.priceAnnual / p.priceMonthly) * 100)
