@@ -4,7 +4,7 @@
  * changes, is read again and is confirmed - the rule the product runs on, shown instead of told.
  *
  * The examples are invented and say so; no real company's page is quoted here. They carry no
- * prices, so a visitor can never mistake an example for VectriOS's own (one plan, $299 a month).
+ * prices, so a visitor can never mistake an example for VectriOS's own (config/plans.ts).
  * It plays only while it is on screen, and a reader who asked for reduced motion sees the confirmed state, still.
  */
 import { useEffect, useRef, useState } from "react"

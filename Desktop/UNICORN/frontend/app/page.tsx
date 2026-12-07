@@ -13,6 +13,11 @@ import s from "@/components/landing/landing.module.css"
 import "@fontsource-variable/schibsted-grotesk"
 import "@fontsource-variable/newsreader"
 import { AUDIENCE, CATEGORY, HEADLINE, SUBHEADLINE } from "@/config/messaging"
+// Prices come from the one place the Pricing and Upgrade pages read them, so the pages cannot disagree.
+import { PLANS } from "@/config/plans"
+
+const PLAN = PLANS[0]
+const money = (n: number) => `$${n.toLocaleString("en-US")}`
 
 type CookieConsent = {
   necessary: true
@@ -333,6 +338,35 @@ export default function Home() {
         </ol>
       </section>
 
+      {/* -- a real reading, not a mock-up: VectriOS's own homepage change, cropped from the dashboard, not edited -- */}
+      <section className={`${s.wrap} ${s.section} ${s.ruled}`}>
+        <div className={s.sectionHead}>
+          <h2 className={s.h2}>What a confirmed change looks like</h2>
+          <p className={s.sectionLede}>
+            A real change on VectriOS&apos;s own homepage, as the dashboard showed it on 7 December 2026. Figures from
+            Google and HubSpot are compared only once each has reported every day of both periods.
+          </p>
+        </div>
+        <figure className={s.shot}>
+          <div className={s.shotFrame}>
+            <img
+              src="/landing/dashboard-change.png"
+              width={1360}
+              height={450}
+              loading="lazy"
+              decoding="async"
+              alt={
+                "VectriOS dashboard. Your site: headline changed on homepage. First read Nov 27, confirmed Nov 28. " +
+                "Before: \u201cFor B2B SaaS marketing teams: know when your website, or a competitor's, changes its message.\u201d " +
+                "After: \u201cSee how your positioning compares with your competitors, and when either one changes.\u201d " +
+                "Your figures around this change: Google Analytics, Search Console and HubSpot have not yet reported every day of the period after, so nothing is compared yet."
+              }
+            />
+          </div>
+          <figcaption className={s.fine}>Screenshot of the VectriOS dashboard, 7 Dec 2026. Our own site, cropped, not edited.<span className={s.narrowOnly}> Scroll sideways to see all of it.</span></figcaption>
+        </figure>
+      </section>
+
       {/* -- sources -- */}
       <section className={`${s.wrap} ${s.section} ${s.ruled}`}>
         <div className={s.sectionHead}>
@@ -366,8 +400,11 @@ export default function Home() {
         <div className={s.priceGrid}>
           <div>
             <h2 className={s.h2}>One plan for B2B SaaS teams</h2>
-            <p className={s.price} style={{ marginTop: "1.5rem" }}>$299<small>a month</small></p>
-            <p className={s.priceNote}>14-day free trial, cancel anytime.</p>
+            <p className={s.price} style={{ marginTop: "1.5rem" }}>{money(PLAN.priceMonthly)}<small>a month</small></p>
+            <p className={s.priceNote}>
+              Or {money(PLAN.priceAnnual)} a month billed annually ({money(PLAN.priceAnnual * 12)} a year).
+              <br />14-day free trial, cancel anytime.
+            </p>
             <button type="button" onClick={goToScan} className={s.linkButton}>Start with a free scan</button>
           </div>
           <ul className={s.includes}>

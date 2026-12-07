@@ -627,6 +627,42 @@
   margin: 1.5rem 0 0;
 }
 
+/* the dashboard screenshot: shown at a size where its text can be read. On a phone it keeps
+   that size and scrolls sideways inside its frame, rather than shrinking to illegible. */
+
+.shot {
+  margin: 0;
+}
+
+.shotFrame {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 18px;
+  box-shadow: 0 1px 0 rgba(21, 23, 28, 0.04), 0 24px 48px -28px rgba(21, 23, 28, 0.25);
+  padding: 0.75rem;
+  overflow-x: auto;
+}
+
+.shotFrame img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.narrowOnly {
+  display: none;
+}
+
+@media (max-width: 40rem) {
+  .shotFrame img {
+    width: 42rem;
+    max-width: none;
+  }
+  .narrowOnly {
+    display: inline;
+  }
+}
+
 /* pricing */
 
 .priceGrid {
