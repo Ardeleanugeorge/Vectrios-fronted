@@ -3,8 +3,9 @@
  * The landing page's one moving moment (7 Dec 2026): a line on a competitor's page is read,
  * changes, is read again and is confirmed - the rule the product runs on, shown instead of told.
  *
- * The example is invented and says so; no real company's page is quoted here. It plays only
- * while it is on screen, and a reader who asked for reduced motion sees the confirmed state, still.
+ * The examples are invented and say so; no real company's page is quoted here. They carry no
+ * prices, so a visitor can never mistake an example for VectriOS's own (one plan, $299 a month).
+ * It plays only while it is on screen, and a reader who asked for reduced motion sees the confirmed state, still.
  */
 import { useEffect, useRef, useState } from "react"
 import s from "./landing.module.css"
@@ -13,7 +14,7 @@ type Example = { where: string; before: string; after: string }
 
 const EXAMPLES: Example[] = [
   { where: "Homepage headline", before: "Analytics for growing teams.", after: "Revenue analytics for B2B finance teams." },
-  { where: "Pricing page", before: "Plans from $49 a month.", after: "Talk to sales for pricing." },
+  { where: "Homepage button", before: "Start a free trial", after: "Book a demo" },
 ]
 
 // phase 0: night 1, the page as it was; 1: night 2, a new version read; 2: night 3, read again, confirmed
