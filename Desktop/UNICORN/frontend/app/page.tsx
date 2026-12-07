@@ -324,7 +324,7 @@ export default function Home() {
           </li>
           <li className={s.step}>
             <h3>Confirm</h3>
-            <p>A change counts only when the new version is read again on the next night&apos;s reading.</p>
+            <p>A change counts only when the next nightly reading sees the new version again. If a night&apos;s reading fails, the next one that succeeds decides.</p>
           </li>
           <li className={s.step}>
             <h3>Review</h3>

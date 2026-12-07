@@ -72,7 +72,7 @@ export default function ChangeSpecimen() {
     <figure className={s.specimen} ref={box} style={{ margin: 0 }}>
       <figcaption className="sr-only">
         Example: a line on a competitor&apos;s page changes on one night&apos;s reading, and the change is
-        confirmed when the next night&apos;s reading sees it again.
+        confirmed when the next nightly reading sees it again.
       </figcaption>
       <div aria-hidden="true">
         <div className={s.specHead}>
