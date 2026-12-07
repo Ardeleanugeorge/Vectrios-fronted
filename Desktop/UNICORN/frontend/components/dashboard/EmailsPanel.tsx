@@ -2,11 +2,60 @@
 /**
  * The two emails VectriOS sends (services/change_notifications): the alert the night a change is
  * confirmed, and the weekly brief. Each can be turned off here or from a link in the email.
+ *
+ * Under each one, what happened to it (8 Dec 2026), from the delivery records: the last email sent,
+ * or the one that could not be delivered, with the provider's reason and whether VectriOS will try
+ * again - so nobody has to search the server logs to know whether an email went out.
  */
 import { useEffect, useState } from "react"
 import { apiFetch } from "@/lib/api"
+import { fmtDay } from "@/lib/dates"
 
-type Settings = { alerts: boolean; weekly: boolean; email: string | null }
+type Sent = { at: string; changes?: number; from?: string; to?: string }
+type Problem = { since: string; attempts: number; reason: string | null; retrying: boolean; from?: string; to?: string }
+type Kind = { last_sent: Sent | null; problem: Problem | null }
+type Delivery = { emails_on: boolean; alert: Kind; weekly: Kind }
+type Settings = { alerts: boolean; weekly: boolean; email: string | null; delivery?: Delivery }
+
+/** "Dec 7, 03:04 UTC": the readings and the emails run on UTC, like every date on the dashboard. */
+function dayTime(iso: string): string {
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return fmtDay(iso)
+  return `${fmtDay(iso)}, ${d.toISOString().slice(11, 16)} UTC`
+}
+
+const week = (x: { from?: string; to?: string }) => (x.from && x.to ? ` for ${fmtDay(x.from)} – ${fmtDay(x.to)}` : "")
+const times = (n: number) => (n === 1 ? "1 try" : `${n} tries`)
+
+function DeliveryLine({ kind, k, on }: { kind: "alert" | "weekly"; k?: Kind; on: boolean }) {
+  if (!k) return null
+  const p = k.problem, s = k.last_sent
+  if (p) {
+    const what = kind === "weekly" ? `The weekly brief${week(p)}` : "A change alert"
+    const why = `${times(p.attempts)}${p.reason ? `: ${p.reason}` : ""}`
+    return (
+      <p className="text-xs text-amber-700 mt-2" role="status">
+        {what} could not be delivered ({dayTime(p.since)}, {why}).{" "}
+        {p.retrying
+          ? "VectriOS tries again after the next nightly reading."
+          : <>VectriOS has stopped trying. Write to <a href="mailto:support@vectrios.com" className="underline">support@vectrios.com</a>.</>}
+        {s ? ` Last delivered: ${dayTime(s.at)}.` : ""}
+      </p>
+    )
+  }
+  if (s) {
+    const extra = kind === "alert" && s.changes ? ` (${s.changes === 1 ? "1 change" : `${s.changes} changes`})` : week(s)
+    return <p className="text-xs text-gray-600 mt-2">Last sent {dayTime(s.at)}{extra}.</p>
+  }
+  if (!on) return null
+  return (
+    <p className="text-xs text-gray-500 mt-2">
+      {kind === "alert"
+        ? "None sent yet: one goes out the night a change is confirmed."
+        : "None sent yet: the first goes out after Monday's nightly reading."}
+    </p>
+  )
+}
 
 function Toggle({ on, busy, onChange, label }: { on: boolean; busy: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
@@ -54,12 +103,18 @@ export default function EmailsPanel({ companyId }: { companyId: string | null })
         {s?.email ? <>Sent to {s.email}.</> : "Sent to the account's address."} Each email carries the quotes, pages and dates, and a link to stop it.
       </p>
       {err && <p className="text-sm text-red-600 mt-2">Could not load or save your email settings ({err}).</p>}
+      {s?.delivery && !s.delivery.emails_on && (
+        <p className="text-sm text-gray-700 mt-3 p-3 rounded-lg bg-gray-50 border border-gray-200">
+          Emails are not switched on for this account yet. Your choices below are kept for when they are.
+        </p>
+      )}
       {s && (
         <div className="mt-4 space-y-3">
           <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
             <div>
               <p className="text-sm font-medium text-gray-900">Change alerts</p>
               <p className="text-xs text-gray-500">The night a change on your site or a competitor&apos;s is confirmed: what it said before, what it says now, the page and the dates.</p>
+              <DeliveryLine kind="alert" k={s.delivery?.alert} on={s.alerts && !!s.delivery?.emails_on} />
             </div>
             <Toggle on={s.alerts} busy={busy} onChange={(v) => save({ alerts: v })} label="Change alerts" />
           </div>
@@ -67,6 +122,7 @@ export default function EmailsPanel({ companyId }: { companyId: string | null })
             <div>
               <p className="text-sm font-medium text-gray-900">Weekly brief</p>
               <p className="text-xs text-gray-500">Every Monday: what changed last week, what did not, and how the readings went - nights read, readings that failed, pages read.</p>
+              <DeliveryLine kind="weekly" k={s.delivery?.weekly} on={s.weekly && !!s.delivery?.emails_on} />
             </div>
             <Toggle on={s.weekly} busy={busy} onChange={(v) => save({ weekly: v })} label="Weekly brief" />
           </div>
