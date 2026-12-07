@@ -336,8 +336,7 @@ export default function Home() {
               src="/landing/dashboard-change.png"
               width={1360}
               height={450}
-              loading="lazy"
-              decoding="async"
+              // loaded with the page (54 KB): a lazy image is blank in full-page captures and in print
               alt={
                 "VectriOS dashboard. Your site: headline changed on homepage. First read Nov 27, confirmed Nov 28. " +
                 "Before: \u201cFor B2B SaaS marketing teams: know when your website, or a competitor's, changes its message.\u201d " +
