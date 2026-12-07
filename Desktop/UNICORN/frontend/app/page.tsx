@@ -8,7 +8,11 @@ import { useEffect, useState, useRef } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import Header from "@/components/Header"
-import { AUDIENCE, AUDIENCE_ROLES, CATEGORY, HEADLINE, PROOF_POINTS, SUBHEADLINE } from "@/config/messaging"
+import ChangeSpecimen from "@/components/landing/ChangeSpecimen"
+import s from "@/components/landing/landing.module.css"
+import "@fontsource-variable/schibsted-grotesk"
+import "@fontsource-variable/newsreader"
+import { AUDIENCE, CATEGORY, HEADLINE, SUBHEADLINE } from "@/config/messaging"
 
 type CookieConsent = {
   necessary: true
@@ -35,6 +39,15 @@ export default function Home() {
   const [scanUrl, setScanUrl] = useState("")
   const [scanning, setScanning] = useState(false)
   const scanInFlightRef = useRef(false)
+  const scanInputRef = useRef<HTMLInputElement>(null)
+
+  // "Scan your site" outside the hero: bring the reader to the one form and put the cursor in it
+  const goToScan = () => {
+    const el = scanInputRef.current
+    if (!el) return
+    el.scrollIntoView({ behavior: "smooth", block: "center" })
+    window.setTimeout(() => el.focus({ preventScroll: true }), 350)
+  }
   const [scanError, setScanError] = useState("")
   const router = useRouter()
 
@@ -204,269 +217,188 @@ export default function Home() {
   }
 
   return (
-    <div className="page-root">
-      <Header />
+    <div className={s.page}>
+      {isLoggedIn ? <Header /> : (
+        <header className={s.wrap}>
+          <nav className={s.nav} aria-label="Main">
+            <Link href="/" className={s.logo}>Vectri<span>OS</span></Link>
+            <div className={s.navLinks}>
+              <Link href="/pricing" className={s.navHide}>Pricing</Link>
+              <Link href="/methodology" className={s.navHide}>Methodology</Link>
+              <Link href="/login">Log in</Link>
+              <button type="button" onClick={goToScan} className={`${s.navCta} ${s.navHide}`} style={{ background: "transparent", font: "inherit", cursor: "pointer" }}>
+                Scan your site
+              </button>
+            </div>
+          </nav>
+        </header>
+      )}
       <main>
 
-      {/* -- 1. HERO ------------------------------------------------------- */}
-      <section className="max-w-6xl mx-auto px-6 pt-12 pb-16 md:pt-16 md:pb-20">
-        <div className="text-center max-w-4xl mx-auto">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-gray-100 border border-gray-200 text-gray-500 text-[10px] font-medium mb-6 uppercase tracking-widest">
-            {CATEGORY}
-          </div>
-          <h1 className="text-4xl md:text-6xl text-slate-900 dark:text-gray-900 mb-6 font-bold leading-tight">
-            {HEADLINE}
-          </h1>
-          <p className="text-lg md:text-xl text-gray-700 mb-4 leading-relaxed max-w-2xl mx-auto">
-            {SUBHEADLINE}
-          </p>
-          <p className="text-sm md:text-base text-gray-900 font-medium mb-6 max-w-2xl mx-auto">
-            {AUDIENCE}
-          </p>
-          <div className="grid sm:grid-cols-3 gap-4 text-left max-w-4xl mx-auto mb-8">
-            {PROOF_POINTS.map(p => (
-              <div key={p.title} className="p-4 rounded-xl border border-gray-200 bg-white">
-                <p className="text-sm font-semibold text-gray-900 mb-1">{p.title}</p>
-                <p className="text-sm text-gray-600 leading-relaxed">{p.body}</p>
-              </div>
-            ))}
-          </div>
-
-
-          {/* -- SCAN BOX -- */}
-          <form onSubmit={handleScan} className="max-w-xl mx-auto mb-3">
-            <div className="flex flex-col sm:flex-row items-stretch bg-white border border-gray-300 rounded-xl overflow-hidden focus-within:border-indigo-600 transition shadow-sm">
-              <div className="flex items-center flex-1">
-                <span className="pl-4 text-gray-500 text-sm select-none shrink-0">https://</span>
+      {/* -- hero: what VectriOS does, the scan, and one reading played out -- */}
+      <section className={`${s.wrap} ${s.hero}`}>
+        <p className={s.category}>{CATEGORY}</p>
+        <h1 className={s.h1}>{HEADLINE}</h1>
+        <div className={s.heroGrid}>
+          <div>
+            <p className={s.lede}>{SUBHEADLINE}</p>
+            <p className={s.audience}>{AUDIENCE}</p>
+            <form onSubmit={handleScan} className={s.form}>
+              <label htmlFor="scan-url" className="sr-only">Your website address</label>
+              <div className={s.field}>
+                <span className={s.prefix} aria-hidden="true">https://</span>
                 <input
+                  id="scan-url"
+                  ref={scanInputRef}
                   type="text"
+                  inputMode="url"
+                  autoComplete="url"
                   value={scanUrl}
                   onChange={e => setScanUrl(e.target.value)}
                   placeholder="yourcompany.com"
-                  className="flex-1 bg-transparent px-2 py-4 text-gray-900 placeholder-gray-400 outline-none text-base"
+                  className={s.input}
                   disabled={scanning}
                 />
+                <button type="submit" disabled={scanning} className={s.button}>
+                  {scanning ? "Scanning…" : "Scan your site free"}
+                </button>
               </div>
-              <button
-                type="submit"
-                disabled={scanning || !scanUrl.trim()}
-                className="sm:m-1.5 sm:ml-0 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed text-black font-bold transition text-sm whitespace-nowrap rounded-none sm:rounded-lg w-full sm:w-auto mt-2 sm:mt-0"
-              >
-                {scanning ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a 8 8 0 018-8v8H4z"/>
-                    </svg>
-                    Scanning...
-                  </span>
-                ) : "Scan your site free"}
-              </button>
-            </div>
-            {scanError && (
-              <p className="text-red-500 text-sm mt-2">{scanError}</p>
-            )}
-          </form>
-          <div className="mb-4">
-            
-            <p className="text-xs text-gray-500 mt-2">
-              
-            </p>
+              {scanError && <p className={s.formError} role="alert">{scanError}</p>}
+              {scanning ? (
+                <p className={s.formProgress} aria-live="polite">
+                  Reading your homepage and up to 4 key pages: {scanSeconds}s. Usually under a minute, up to 3 minutes for slow sites.
+                </p>
+              ) : (
+                <p className={s.formNote}>Free scan. No signup, no credit card.</p>
+              )}
+            </form>
           </div>
-          {scanning && (
-            <div className="mb-4 text-xs text-indigo-700 flex flex-col items-center gap-1">
-              <p>
-                Reading your homepage and up to 4 key pages, then scoring them.
-              </p>
-              <p className="text-gray-500">
-                {scanSeconds}s · usually under a minute, up to 3 minutes for slow sites
-              </p>
-            </div>
-          )}
-          <div className="text-xs sm:text-sm text-gray-500 mb-8 space-y-3 max-w-lg mx-auto">
-            <p className="font-medium text-gray-700">
-              Free scan · No signup · No credit card
-            </p>
-            
-          </div>
+          <ChangeSpecimen />
+        </div>
+      </section>
 
-        </div>
-      </section>
-{/* -- QUALIFICATION STRIP ----------------------------------------- */}
-      <section className="border-t border-b border-slate-200 bg-slate-50">
-        <div className="max-w-6xl mx-auto px-6 py-5 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 px-4">
-          <span className="text-sm text-gray-700 uppercase tracking-widest font-semibold shrink-0">Built for</span>
-          {AUDIENCE_ROLES.map(r => (
-            <span key={r} className="flex items-center gap-1.5 text-base text-gray-800 font-medium">
-              <span className="text-indigo-700 font-bold text-xs">&#10003;</span>
-              {r}
-            </span>
-          ))}
-        </div>
-      </section>
-      {/* -- 2. PROBLEM ---------------------------------------------------- */}
-      <section className="max-w-6xl mx-auto px-6 py-16 border-t border-slate-200 dark:border-gray-200">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-3xl md:text-4xl font-bold mb-4 text-slate-900">
-            Websites change, often without anyone on the team noticing.
-          </h2>
-          <p className="text-2xl text-indigo-700 font-semibold mb-8">
-            Headlines, offers and proof change on your site and on your competitors&apos; sites. Unless someone reads them every day, the change is found late, or not at all.
+      {/* -- what a scan reads -- */}
+      <section className={`${s.wrap} ${s.section} ${s.ruled}`}>
+        <div className={s.sectionHead}>
+          <h2 className={s.h2}>Websites change, often without anyone on the team noticing.</h2>
+          <p className={s.sectionLede}>
+            Headlines, offers and proof change on your site and on your competitors&apos; sites. Unless someone reads
+            them every day, the change is found late, or not at all. A scan quotes your own pages on four lines:
           </p>
-          <p className="text-xl text-gray-700 mb-6">What a scan shows, quoted from your own pages:</p>
-          <ul className="space-y-4 text-lg text-gray-700 mb-8 ml-6">
-            <li className="flex items-center gap-3">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
-              Who it is for: the sentence that names your buyer, or that none does
-            </li>
-            <li className="flex items-center gap-3">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
-              What it says it is, and what it promises
-            </li>
-            <li className="flex items-center gap-3">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
-              Proof: customer or user counts, ratings and awards, named customer results
-            </li>
-            <li className="flex items-center gap-3">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0" />
-              Pricing: whether prices are shown, a free plan or trial, a sales contact
-            </li>
+        </div>
+        <dl className={s.lines}>
+          <div className={s.line}>
+            <dt>Who it is for</dt>
+            <dd>The sentence that names your buyer, or that none does.</dd>
+          </div>
+          <div className={s.line}>
+            <dt>What it is and what it promises</dt>
+            <dd>What the page says the product is, and the main promise it makes.</dd>
+          </div>
+          <div className={s.line}>
+            <dt>Proof</dt>
+            <dd>Customer or user counts, ratings and awards, named customer results.</dd>
+          </div>
+          <div className={s.line}>
+            <dt>Pricing</dt>
+            <dd>Whether prices are shown, a free plan or trial, a sales contact.</dd>
+          </div>
+        </dl>
+        <p className={s.pull}>Analytics show what visitors did. VectriOS shows what the page said, and when it changed.</p>
+      </section>
+
+      {/* -- how monitoring works: a sequence -- */}
+      <section className={`${s.wrap} ${s.section} ${s.ruled}`}>
+        <div className={s.sectionHead}>
+          <h2 className={s.h2}>How monitoring works</h2>
+          <p className={s.sectionLede}>The same four steps every night, for your site and up to five competitors.</p>
+        </div>
+        <ol className={s.steps}>
+          <li className={s.step}>
+            <h3>Read</h3>
+            <p>Every night: your homepage and up to 4 key pages, and the same for up to 5 competitors.</p>
+          </li>
+          <li className={s.step}>
+            <h3>Compare</h3>
+            <p>Your site and each competitor on the same lines: headline, who it is for, proof, pricing, each quoted with its page.</p>
+          </li>
+          <li className={s.step}>
+            <h3>Confirm</h3>
+            <p>A change counts only when the new version is read again on the next night&apos;s reading.</p>
+          </li>
+          <li className={s.step}>
+            <h3>Review</h3>
+            <p>The old and the new wording side by side, with the dates of both readings, in the dashboard and by email.</p>
+          </li>
+        </ol>
+      </section>
+
+      {/* -- sources -- */}
+      <section className={`${s.wrap} ${s.section} ${s.ruled}`}>
+        <div className={s.sectionHead}>
+          <h2 className={s.h2}>Start with what the pages say. Add your own figures when you connect them.</h2>
+          <p className={s.sectionLede}>Each source is shown as it reports itself, next to the readings, never combined into a score.</p>
+        </div>
+        <table className={s.sources}>
+          <tbody>
+            <tr>
+              <th scope="row">Website messaging</th>
+              <td>Who each site is for, what it promises, its proof and its pricing, quoted, and when any of it changes.</td>
+              <td>Included</td>
+            </tr>
+            <tr>
+              <th scope="row">Google Analytics and Search Console</th>
+              <td>Search performance and visits to your monitored pages, next to the readings.</td>
+              <td>Connect in the dashboard</td>
+            </tr>
+            <tr>
+              <th scope="row">HubSpot</th>
+              <td>Form submissions, deals created and deals won, as HubSpot reports them.</td>
+              <td>Connect in the dashboard</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className={s.fine}>VectriOS does not estimate revenue or conversions from what a page says.</p>
+      </section>
+
+      {/* -- pricing -- */}
+      <section className={`${s.wrap} ${s.section} ${s.ruled}`}>
+        <div className={s.priceGrid}>
+          <div>
+            <h2 className={s.h2}>One plan for B2B SaaS teams</h2>
+            <p className={s.price} style={{ marginTop: "1.5rem" }}>$299<small>a month</small></p>
+            <p className={s.priceNote}>14-day free trial, cancel anytime.</p>
+            <button type="button" onClick={goToScan} className={s.linkButton}>Start with a free scan</button>
+          </div>
+          <ul className={s.includes}>
+            <li>Your site read every night: homepage and up to 4 key pages</li>
+            <li>Up to 5 competitors read every night with the same method</li>
+            <li>Changes to the headline, who it is for, proof, prices or free offer, confirmed on two readings, for your site and each competitor</li>
+            <li>Your site and each competitor side by side, each line quoted with its page</li>
+            <li>An email the night a change is confirmed, and a weekly brief</li>
           </ul>
-          <p className="text-lg text-gray-700 leading-relaxed mb-2">
-            Analytics show what visitors did. VectriOS shows what the page said, and when it changed.</p>
-          
-            
         </div>
       </section>
 
-      {/* WORKFLOW SECTION */}
-      <section className="max-w-6xl mx-auto px-6 py-16 border-t border-slate-200">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-3xl font-bold mb-4 text-slate-900">How monitoring works.</h2>
-          <div className="grid md:grid-cols-4 gap-4 mt-8">
-            <div className="p-5 bg-gray-50 rounded-lg border border-gray-200">
-              <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600 mb-2">01</p>
-              <p className="text-lg font-bold text-gray-900 mb-2">Read</p>
-              <p className="text-sm text-gray-600">Every night: your homepage and up to 4 key pages, and the same for up to 5 competitors.</p>
-            </div>
-            <div className="p-5 bg-gray-50 rounded-lg border border-gray-200">
-              <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600 mb-2">02</p>
-              <p className="text-lg font-bold text-gray-900 mb-2">Compare</p>
-              <p className="text-sm text-gray-600">Your site and each competitor on the same lines: headline, who it is for, proof, pricing, each quoted with its page.</p>
-            </div>
-            <div className="p-5 bg-gray-50 rounded-lg border border-gray-200">
-              <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600 mb-2">03</p>
-              <p className="text-lg font-bold text-gray-900 mb-2">Confirm</p>
-              <p className="text-sm text-gray-600">A change counts only when the new version is read on two nightly readings in a row.</p>
-            </div>
-            <div className="p-5 bg-gray-50 rounded-lg border border-gray-200">
-              <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600 mb-2">04</p>
-              <p className="text-lg font-bold text-gray-900 mb-2">Review</p>
-              <p className="text-sm text-gray-600">See the old and the new headline, with the dates of the two readings.</p>
-            </div>
-          </div>
-        </div>
+      {/* -- closing -- */}
+      <section className={`${s.wrap} ${s.closing} ${s.ruled}`}>
+        <h2 className={s.closingTitle}>Start with a free scan of your site.</h2>
+        <p className={s.sectionLede} style={{ marginBottom: "2rem" }}>
+          See how your site describes who it serves and why to choose it, quoted from your own pages. Nightly
+          monitoring of your site and up to 5 competitors starts with the 14-day trial.
+        </p>
+        <button type="button" onClick={goToScan} className={s.linkButton}>Scan your site free</button>
       </section>
 
-      {/* EVIDENCE LAYERS SECTION */}
-      <section className="max-w-6xl mx-auto px-6 py-16 border-t border-slate-200">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-3xl font-bold mb-4 text-slate-900">Start with what the pages say. Add your own figures when you connect them.</h2>
-          <div className="grid md:grid-cols-3 gap-6 mb-8">
-            <div className="p-6 bg-gray-50 rounded-lg border-2 border-indigo-200">
-              <p className="text-xs font-semibold uppercase tracking-widest text-indigo-600 mb-2">Public pages</p>
-              <p className="text-lg font-bold text-gray-900 mb-2">Website messaging</p>
-              <p className="text-sm text-gray-600">Quotes who each site is for, what it promises, its proof and its pricing, and reports when any of these changes.</p>
-              <p className="text-xs text-indigo-600 font-semibold mt-3">Available now</p>
-            </div>
-            <div className="p-6 bg-gray-50 rounded-lg border border-gray-200">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">Search and visits</p>
-              <p className="text-lg font-bold text-gray-700 mb-2">GA4 + GSC</p>
-              <p className="text-sm text-gray-500">Search performance and visits to your monitored pages, next to the readings.</p>
-              <p className="text-xs text-gray-400 font-semibold mt-3">Connect GA4 + GSC</p>
-            </div>
-            <div className="p-6 bg-gray-50 rounded-lg border border-gray-200">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">Pipeline</p>
-              <p className="text-lg font-bold text-gray-700 mb-2">HubSpot</p>
-              <p className="text-sm text-gray-500">Pipeline figures from your CRM, next to the readings.</p>
-              <p className="text-xs text-gray-400 font-semibold mt-3">Connect HubSpot</p>
-            </div>
-          </div>
-          <p className="text-sm text-gray-500 text-center italic">VectriOS does not estimate revenue or conversions from what a page says.</p>
-        </div>
-      </section>
-
-      {/* -- 6. MONITORING LAYER ------------------------------------------- */}
-      <section className="max-w-6xl mx-auto px-6 py-16 border-t border-slate-200 dark:border-gray-200">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-3xl font-bold mb-4 text-slate-900">What monitoring includes, for $299/month</h2>
-          <p className="text-lg text-gray-700 mb-8">
-            One plan for B2B SaaS teams. 14-day free trial, cancel anytime.</p>
-          <div className="p-6 bg-gray-50 rounded-lg border border-gray-200 mb-6">
-            <ul className="space-y-4 text-lg text-gray-700">
-              <li className="flex items-start gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 mt-2 shrink-0" />
-                Your site read every night: homepage and up to 4 key pages
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 mt-2 shrink-0" />
-                Up to 5 competitors read every night with the same method
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 mt-2 shrink-0" />
-                Changes to the headline, who it is for, proof, prices or free offer, confirmed on two readings, for your site and each competitor
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="w-1.5 h-1.5 rounded-full bg-indigo-600 mt-2 shrink-0" />
-                Your site and each competitor side by side: headline, who it is for, proof, pricing, each quoted with its page
-              </li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      
-
-      {/* -- 8. FINAL CTA -------------------------------------------------- */}
-      <section className="max-w-6xl mx-auto px-6 py-20 border-t border-slate-200 dark:border-gray-200">
-        <div className="max-w-3xl mx-auto text-center">
-          <h2 className="text-3xl md:text-4xl font-bold mb-4 text-slate-900">
-            Start with a free scan of your site.
-          </h2>
-          <p className="text-lg text-gray-700 mb-8">
-            See how your site describes who it serves and why to choose it, quoted from your own pages.
-            Nightly monitoring of your site and up to 5 competitors starts with the 14-day trial.
-          </p>
-          <Link
-            href="/"
-            className="inline-block px-12 py-5 bg-indigo-600 hover:bg-indigo-500 text-black font-bold rounded-lg transition text-lg"
-          >
-            Scan your site free
-          </Link>
-          <div className="mt-4">
-            <p className="text-sm text-gray-600 mt-3">
-              No signup and no credit card for the scan
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* -- FOOTER -------------------------------------------------------- */}
-      <footer className="max-w-6xl mx-auto px-6 py-12 border-t border-slate-200 dark:border-gray-200">
-        <div className="text-center">
-          <h3 className="text-2xl font-bold mb-2 text-slate-900">Vectri<span className="text-indigo-700">OS</span></h3>
-          <p className="text-gray-500 mb-4">
-            {CATEGORY}
-          </p>
-          <div className="flex flex-wrap justify-center gap-6 mb-6 text-sm">
-            <Link href="/security" className="text-gray-500 hover:text-gray-700">Security</Link>
-            <Link href="/privacy" className="text-gray-500 hover:text-gray-700">Privacy</Link>
-            <Link href="/data-retention" className="text-gray-500 hover:text-gray-700">Data Retention</Link>
-          </div>
-          <p className="text-sm text-gray-500">
-            &copy; 2026 Vectri<span className="text-indigo-700">OS</span>. All rights reserved.
-          </p>
-        </div>
+      <footer className={`${s.wrap} ${s.footer} ${s.ruled}`}>
+        <span>&copy; 2026 VectriOS. {CATEGORY}.</span>
+        <nav aria-label="Footer">
+          <Link href="/pricing">Pricing</Link>
+          <Link href="/methodology">Methodology</Link>
+          <Link href="/security">Security</Link>
+          <Link href="/privacy">Privacy</Link>
+          <Link href="/data-retention">Data retention</Link>
+        </nav>
       </footer>
 
       {showCookieBanner && (
@@ -500,7 +432,7 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={acceptAllCookies}
-                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-black font-semibold text-sm"
+                  className="px-4 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-semibold text-sm"
                 >
                   Allow All
                 </button>
@@ -557,7 +489,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={confirmCookieChoices}
-                      className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-black font-semibold text-sm"
+                      className="px-4 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white font-semibold text-sm"
                     >
                       Confirm My Choices
                     </button>
