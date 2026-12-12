@@ -27,6 +27,8 @@ type Change = {
   after: string | null
   first_read_at: string | null
   confirmed_at: string | null
+  /** What to look at next: a fixed sentence for the kind of change (services/change_guidance). */
+  check?: string | null
 }
 type Dated = { label: string; page?: string | null; first_read_at?: string | null; confirmed_at?: string | null }
 
@@ -100,6 +102,11 @@ function Card({ list, ev, g, h, print }: {
         <p className="text-xs text-gray-500">{cap(readAndConfirmed(c.first_read_at, c.confirmed_at))}</p>
       </div>
       <BeforeAfterQuotes c={c} />
+      {c.check && (
+        <p className="text-sm text-gray-700 mt-2.5 border-l-2 border-indigo-200 pl-3">
+          <span className="font-semibold text-gray-900">What to check: </span>{c.check}
+        </p>
+      )}
       {c.you && <Around g={g.get(key(c))} ev={ev} h={h.get(key(c))} />}
       </div>
       {earlier.length > 0 && (
