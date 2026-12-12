@@ -14,7 +14,8 @@ import { fmtDay } from "@/lib/dates"
 type Sent = { at: string; changes?: number; from?: string; to?: string }
 type Problem = { since: string; attempts: number; reason: string | null; retrying: boolean; from?: string; to?: string }
 type Kind = { last_sent: Sent | null; problem: Problem | null }
-type Delivery = { emails_on: boolean; alert: Kind; weekly: Kind }
+type Check = { at: string; emails_on: boolean; outcome: string | null }
+type Delivery = { emails_on: boolean; alert: Kind; weekly: Kind; last_check?: Check | null }
 type Settings = { alerts: boolean; weekly: boolean; email: string | null; delivery?: Delivery }
 
 /** "Dec 7, 03:04 UTC": the readings and the emails run on UTC, like every date on the dashboard. */
@@ -24,8 +25,47 @@ function dayTime(iso: string): string {
   return `${fmtDay(iso)}, ${d.toISOString().slice(11, 16)} UTC`
 }
 
+/** On where it counts: in the nightly job once it has run, otherwise the website's own setting. */
+const nightOn = (d?: Delivery) => !!d && (d.last_check ? d.last_check.emails_on : d.emails_on)
 const week = (x: { from?: string; to?: string }) => (x.from && x.to ? ` for ${fmtDay(x.from)} – ${fmtDay(x.to)}` : "")
 const times = (n: number) => (n === 1 ? "1 try" : `${n} tries`)
+
+/**
+ * What the nightly job - which sends the emails, with settings of its own - did for this account
+ * last night (12 Dec 2026). Where it has not run yet, the website's own setting is all there is.
+ */
+function NightLine({ d }: { d?: Delivery }) {
+  if (!d) return null
+  const c = d.last_check
+  const box = "text-sm mt-3 p-3 rounded-lg border"
+  if (!c) {
+    return d.emails_on ? null : (
+      <p className={`${box} text-gray-700 bg-gray-50 border-gray-200`}>
+        Emails are not switched on for this account yet. Your choices below are kept for when they are.
+      </p>
+    )
+  }
+  const age = Date.now() - new Date(c.at).getTime()
+  if (!c.emails_on) {
+    return (
+      <p className={`${box} text-amber-800 bg-amber-50 border-amber-200`} role="status">
+        After the nightly reading of {dayTime(c.at)}, emails were switched off for this account: nothing was sent.
+        Your choices below are kept for when they are on.
+      </p>
+    )
+  }
+  if (age > 36 * 3600 * 1000) {
+    return (
+      <p className={`${box} text-amber-800 bg-amber-50 border-amber-200`} role="status">
+        Emails were last checked after the nightly reading of {dayTime(c.at)}; no nightly reading has reached them since.
+      </p>
+    )
+  }
+  const what = c.outcome === "sent" ? "an email was sent" : c.outcome === "failed" ? "an email could not be delivered (below)"
+    : c.outcome === "nothing due" ? "nothing was due" : c.outcome === "no owner email" ? "the account has no email address to send to"
+    : c.outcome?.startsWith("error") ? "the email step stopped on an error" : "checked"
+  return <p className="text-xs text-gray-500 mt-2">Last checked after the nightly reading of {dayTime(c.at)}: {what}.</p>
+}
 
 function DeliveryLine({ kind, k, on }: { kind: "alert" | "weekly"; k?: Kind; on: boolean }) {
   if (!k) return null
@@ -103,18 +143,14 @@ export default function EmailsPanel({ companyId }: { companyId: string | null })
         {s?.email ? <>Sent to {s.email}.</> : "Sent to the account's address."} Each email carries the quotes, pages and dates, and a link to stop it.
       </p>
       {err && <p className="text-sm text-red-600 mt-2">Could not load or save your email settings ({err}).</p>}
-      {s?.delivery && !s.delivery.emails_on && (
-        <p className="text-sm text-gray-700 mt-3 p-3 rounded-lg bg-gray-50 border border-gray-200">
-          Emails are not switched on for this account yet. Your choices below are kept for when they are.
-        </p>
-      )}
+      <NightLine d={s?.delivery} />
       {s && (
         <div className="mt-4 space-y-3">
           <div className="flex items-start justify-between gap-4 p-4 rounded-xl border border-gray-100 bg-gray-50">
             <div>
               <p className="text-sm font-medium text-gray-900">Change alerts</p>
               <p className="text-xs text-gray-500">The night a change on your site or a competitor&apos;s is confirmed: what it said before, what it says now, the page and the dates.</p>
-              <DeliveryLine kind="alert" k={s.delivery?.alert} on={s.alerts && !!s.delivery?.emails_on} />
+              <DeliveryLine kind="alert" k={s.delivery?.alert} on={s.alerts && nightOn(s.delivery)} />
             </div>
             <Toggle on={s.alerts} busy={busy} onChange={(v) => save({ alerts: v })} label="Change alerts" />
           </div>
@@ -122,7 +158,7 @@ export default function EmailsPanel({ companyId }: { companyId: string | null })
             <div>
               <p className="text-sm font-medium text-gray-900">Weekly brief</p>
               <p className="text-xs text-gray-500">Every Monday: what changed last week, what did not, and how the readings went - nights read, readings that failed, pages read.</p>
-              <DeliveryLine kind="weekly" k={s.delivery?.weekly} on={s.weekly && !!s.delivery?.emails_on} />
+              <DeliveryLine kind="weekly" k={s.delivery?.weekly} on={s.weekly && nightOn(s.delivery)} />
             </div>
             <Toggle on={s.weekly} busy={busy} onChange={(v) => save({ weekly: v })} label="Weekly brief" />
           </div>
