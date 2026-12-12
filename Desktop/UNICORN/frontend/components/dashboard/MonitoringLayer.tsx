@@ -12,6 +12,7 @@
  */
 import { useState } from "react"
 import WhatChanged from "./WhatChanged"
+import HeadlineHistory from "./HeadlineHistory"
 import HowToRead from "./HowToRead"
 import { fmtDay } from "@/lib/dates"
 import CompetitorsPanel from "./CompetitorsPanel"
@@ -78,6 +79,9 @@ export default function MonitoringLayer({ monitoringStatus, trialDays, companyId
 
       {/* Every confirmed change, yours and your competitors', once - with your figures around yours */}
       <WhatChanged companyId={companyId} />
+
+      {/* What each homepage headline said in the Internet Archive's copies: there from the first days */}
+      <HeadlineHistory companyId={companyId} />
 
       <MessagingOverview companyId={companyId} reloadKey={reloadKey} />
 
